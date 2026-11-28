@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor GP-5 / GP-50</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css?v=2026.11.19-1">
+  <link rel="stylesheet" href="css/style.css?v=2026.11.19-2">
   <script>
     // aplica o tema salvo antes de desenhar a pagina (evita piscar claro)
     try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -38,8 +38,9 @@
       <button data-view="viewEditor" class="active">Editor</button>
       <button data-view="viewLibrary">Biblioteca <span id="libCount" class="badge"></span></button>
       <button data-view="viewDevice">Pedaleira</button>
+      <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
     </div>
-    <span class="follow">versão 2026.11.19-1</span>
+    <span class="follow">versão 2026.11.19-2</span>
     <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
   </nav>
 
@@ -299,6 +300,33 @@
     </div>
   </main>
 
+  <!-- Ao vivo: tela de palco para tablet/celular. Tocar num bloco liga/desliga; CTL faz o
+       mesmo que o botao da pedaleira; deslizar ou ‹ › troca de preset. -->
+  <main id="viewStage" class="view stage">
+    <div class="st-top">
+      <button id="stPrev" class="st-nav" aria-label="Preset anterior">‹</button>
+      <div id="stPreset" class="st-preset">
+        <span id="stSlot" class="st-slot">--</span>
+        <span class="st-info"><b id="stName">—</b><small id="stSub" class="muted"></small></span>
+      </div>
+      <button id="stNext" class="st-nav" aria-label="Próximo preset">›</button>
+    </div>
+    <div id="stConnect" class="st-connect" hidden>
+      <p>Conecte a pedaleira para tocar.</p>
+      <div class="row"><button id="stUsb" class="primary">USB</button><button id="stBle" class="primary">Bluetooth</button></div>
+    </div>
+    <div id="stFx" class="st-fx"></div>
+    <div class="st-bottom">
+      <button id="stCtl0" class="st-ctl" data-fs="0"></button>
+      <button id="stCtl1" class="st-ctl" data-fs="1"></button>
+      <button id="stTap" class="st-tap"><span>TAP</span><b id="stBpm">—</b></button>
+      <div class="st-sys">
+        <button id="stFull" class="icon" title="Tela cheia">⛶</button>
+        <button id="stExit" class="icon" title="Sair do modo ao vivo">✕</button>
+      </div>
+    </div>
+  </main>
+
   <footer class="appfoot">
     <div class="foot-links">
       <span>Feito por <b>David Falcão Neto</b></span>
@@ -337,13 +365,13 @@
     </form>
   </dialog>
 
-  <script src="lib/prst.js?v=2026.11.19-1"></script>
-  <script src="lib/webmidi_device.js?v=2026.11.19-1"></script>
-  <script src="lib/webmidi_write.js?v=2026.11.19-1"></script>
-  <script src="js/preset.js?v=2026.11.19-1"></script>
-  <script src="js/bulk.js?v=2026.11.19-1"></script>
-  <script src="js/equivalents.js?v=2026.11.19-1"></script>
-  <script src="js/device.js?v=2026.11.19-1"></script>
-  <script src="js/main.js?v=2026.11.19-1"></script>
+  <script src="lib/prst.js?v=2026.11.19-2"></script>
+  <script src="lib/webmidi_device.js?v=2026.11.19-2"></script>
+  <script src="lib/webmidi_write.js?v=2026.11.19-2"></script>
+  <script src="js/preset.js?v=2026.11.19-2"></script>
+  <script src="js/bulk.js?v=2026.11.19-2"></script>
+  <script src="js/equivalents.js?v=2026.11.19-2"></script>
+  <script src="js/device.js?v=2026.11.19-2"></script>
+  <script src="js/main.js?v=2026.11.19-2"></script>
 </body>
 </html>

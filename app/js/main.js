@@ -534,7 +534,7 @@
     const old = slot != null ? byId(devId(dev.key, slot)) : null;
     if (old && isDirty(old)) { S.current = old.id; S.block = S.block ?? AMP; renderAll(); return; } // ensureLive manda as alteracoes
     stopLive();
-    live.starting = true; renderPicker();
+    live.starting = true; renderPicker(); renderStage();
     try {
       const shown = await Device.liveStart(null, slot, catalogs[dev.key]);
       const s = Device.activeSlot();
@@ -730,7 +730,11 @@
   }
   // o seletor do topo e o preset tocando na pedaleira: abre no Editor
   $("#slotSelect").onchange = (e) => { showView("viewEditor"); openSlot(Number(e.target.value)); };
-  const stepSlot = (d) => { if (!$("#slotSelect").disabled) { showView("viewEditor"); openSlot(((S.pedalSlot ?? 0) + d + 100) % 100); } };
+  const stepSlot = (d) => {
+    if ($("#slotSelect").disabled || live.starting) return;
+    if (!inStage()) showView("viewEditor");
+    openSlot(((S.pedalSlot ?? 0) + d + 100) % 100);
+  };
   $("#slotPrev").onclick = () => stepSlot(-1);
   $("#slotNext").onclick = () => stepSlot(1);
 
@@ -751,7 +755,7 @@
         S.banks = { device: dev.key, ...(await Device.readBanks()) };
         catalogs[dev.key].setBankNames(S.banks);
       } catch (e) { console.warn(e); $("#banks").innerHTML = `<p class="warn">Não consegui ler IRs/SnapTones: ${esc(e.message)}</p>`; }
-      showView("viewEditor");
+      if (!inStage()) showView("viewEditor");
       await openSlot(null); // abre o preset que esta ativo na pedaleira
       toast(`${dev.name} conectada pelo ${dev.transport}.`);
     } catch (e) {
@@ -920,12 +924,97 @@
     S.plan = null; showView("viewLibrary"); renderAll();
   });
 
+  // ---------- ao vivo (palco) ----------
+  // Tela para tocar num tablet/celular: preset grande, um botao por bloco (liga/desliga),
+  // CTL como o botao da pedaleira, TAP. Usa as mesmas acoes do Editor (ao vivo).
+  const inStage = () => document.body.dataset.view === "viewStage";
+  const stage = { ctlOn: [false, false], ctlFor: null, wake: null };
+  function renderStage() {
+    if (!inStage()) return;
+    const dev = Device.device(), conn = Device.isConnected(), p = conn ? cur() : null;
+    const d = p ? Preset.decode(p.bytes, catalogs[p.device]) : null;
+    $("#stConnect").hidden = conn;
+    $("#stFx").hidden = !d;
+    $("#stPrev").disabled = $("#stNext").disabled = !conn || live.starting;
+    $("#stSlot").textContent = conn && S.pedalSlot != null ? pad2(S.pedalSlot) : "--";
+    $("#stName").textContent = d ? d.name || "(sem nome)" : conn ? "carregando…" : "desconectada";
+    $("#stSub").textContent = dev ? `${dev.name} · ${dev.transport}${p && isDirty(p) ? " · alterado, não salvo" : ""}` : "";
+    $("#stPreset").classList.toggle("unsaved", !!(p && isDirty(p)));
+    $("#stPreset").classList.toggle("busy", live.starting);
+    if (stage.ctlFor !== (p && p.id)) { stage.ctlFor = p && p.id; stage.ctlOn = [false, false]; }
+    [0, 1].forEach((fs) => {
+      const b = $(`#stCtl${fs}`), mask = d && d.ctl[fs];
+      b.disabled = !d || fs >= d.ctl.length;
+      b.classList.toggle("on", stage.ctlOn[fs]);
+      b.innerHTML = `${d && d.ctl.length > 1 ? `CTL ${fs + 1}` : "CTL"}<small>${d && mask != null ? esc(Preset.ctlLabel(mask)) : ""}</small>`;
+    });
+    const mode = d && tempoMode(p, d), bpm = d && currentBpm(p, d);
+    $("#stTap").disabled = !mode;
+    $("#stBpm").textContent = bpm ?? "—";
+    if (!d) return;
+    const nsOn = d.blocks[NS].active;
+    $("#stFx").innerHTML = d.order.map((k) => {
+      const b = d.blocks[k], [label, , color] = BLOCK_INFO[k];
+      const cls = ["fx", b.active && "on", nsOn && (k === AMP || k === CAB) && "bypassed", !b.entry && "unknown"].filter(Boolean).join(" ");
+      return `<button type="button" class="${cls}" style="--c:${color}" data-k="${k}" aria-pressed="${b.active}">
+        <span class="led"></span>${ctlMark(d, k)}<span class="glyph">${esc(label)}</span><span class="model">${esc(b.model)}</span></button>`;
+    }).join("");
+  }
+  $("#stFx").addEventListener("click", (e) => {
+    const t = e.target.closest(".fx"); if (!t || live.starting) return;
+    S.block = Number(t.dataset.k); toggleBlock(S.block);
+  });
+  // CTL: como pisar no botao da pedaleira — inverte os blocos do CTL.
+  $$(".st-ctl").forEach((btn) => (btn.onclick = () => {
+    const p = cur(), fs = Number(btn.dataset.fs); if (!p || live.starting) return;
+    const mask = Preset.readCtl(p.bytes)[fs];
+    if (!mask) return toast("Este CTL não liga nenhum bloco neste preset (configure no Editor, em CTL).", true);
+    let b = p.bytes;
+    for (const k of Preset.ctlBlocks(mask)) b = Preset.writeBlock(b, k, { active: !Preset.readBlock(b, k).active });
+    stage.ctlOn[fs] = !stage.ctlOn[fs];
+    setBytes(p, b);
+    renderAll();
+  }));
+  $("#stTap").onclick = () => {
+    const b = $("#stTap"); b.classList.remove("flash"); void b.offsetWidth; b.classList.add("flash");
+    tap();
+  };
+  $("#stPrev").onclick = () => stepSlot(-1);
+  $("#stNext").onclick = () => stepSlot(1);
+  // deslizar o dedo sobre o nome do preset troca de preset
+  let swipeX = null;
+  $("#stPreset").addEventListener("pointerdown", (e) => { swipeX = e.clientX; });
+  $("#stPreset").addEventListener("pointerup", (e) => {
+    if (swipeX == null) return;
+    const dx = e.clientX - swipeX; swipeX = null;
+    if (Math.abs(dx) > 60) stepSlot(dx < 0 ? 1 : -1);
+  });
+  $("#stUsb").onclick = () => connectWith("usb");
+  $("#stBle").onclick = () => connectWith("ble");
+  $("#stFull").onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast("Este navegador não deixou entrar em tela cheia.", true));
+  };
+  $("#stExit").onclick = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); showView("viewEditor"); };
+  // tela sempre acesa enquanto o modo ao vivo esta aberto (onde o navegador permite)
+  async function keepAwake(on) {
+    try {
+      if (on && !stage.wake && navigator.wakeLock && document.visibilityState === "visible") {
+        stage.wake = await navigator.wakeLock.request("screen");
+        stage.wake.addEventListener("release", () => { stage.wake = null; });
+      } else if (!on && stage.wake) { await stage.wake.release(); stage.wake = null; }
+    } catch (e) { console.warn("[ao vivo] tela acesa indisponível", e); }
+  }
+  document.addEventListener("visibilitychange", () => { if (inStage()) keepAwake(true); });
+
   // ---------- telas ----------
   function showView(id) {
     document.body.dataset.view = id;
     $$(".views button").forEach((b) => b.classList.toggle("active", b.dataset.view === id));
     $$(".view").forEach((v) => v.classList.toggle("active", v.id === id));
     if (id === "viewLibrary") renderBulk();
+    keepAwake(id === "viewStage");
+    renderStage();
   }
   $$(".views button").forEach((b) => (b.onclick = () => showView(b.dataset.view)));
   document.addEventListener("click", (e) => { const a = e.target.closest("[data-goto]"); if (a) { e.preventDefault(); showView(a.dataset.goto); } });
@@ -935,9 +1024,12 @@
   document.addEventListener("keydown", (e) => {
     const typing = e.target.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea") || $("#saveDlg").open;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey || !$("#viewEditor").classList.contains("active")) return;
-    if (e.key === "PageUp") { e.preventDefault(); stepSlot(-1); }
-    else if (e.key === "PageDown") { e.preventDefault(); stepSlot(1); }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || !(inStage() || $("#viewEditor").classList.contains("active"))) return;
+    // no ao vivo as setas tambem trocam de preset (pedais de virar pagina mandam setas ou PgUp/PgDn)
+    const prev = e.key === "PageUp" || (inStage() && (e.key === "ArrowLeft" || e.key === "ArrowUp"));
+    const next = e.key === "PageDown" || (inStage() && (e.key === "ArrowRight" || e.key === "ArrowDown"));
+    if (prev) { e.preventDefault(); stepSlot(-1); }
+    else if (next) { e.preventDefault(); stepSlot(1); }
     else if (e.key === " " && cur()) { e.preventDefault(); tap(); }
     else if (/^[0-9]$/.test(e.key) && cur()) { const k = KEY_BLOCKS[(Number(e.key) + 9) % 10]; S.block = k; toggleBlock(k); }
   });
@@ -956,7 +1048,7 @@
   applyTheme(document.documentElement.dataset.theme || "");
 
   function renderAll() {
-    renderTable(); renderEditor(); renderBanks(); renderPicker();
+    renderTable(); renderEditor(); renderBanks(); renderPicker(); renderStage();
     if ($("#viewLibrary").classList.contains("active")) renderBulk();
     ensureLive();
   }
