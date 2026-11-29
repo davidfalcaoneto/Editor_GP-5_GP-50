@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor GP-5 / GP-50</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css?v=2026.11.29-1">
+  <link rel="stylesheet" href="css/style.css?v=2026.11.29-2">
   <script>
     // aplica o tema salvo antes de desenhar a pagina (evita piscar claro)
     try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -43,7 +43,7 @@
       <button data-view="viewDevice">Pedaleira</button>
       <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
     </div>
-    <span class="follow">versão 2026.11.29-1</span>
+    <span class="follow">versão 2026.11.29-2</span>
     <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
   </nav>
 
@@ -314,17 +314,18 @@
       </div>
       <button id="stNext" class="st-nav" aria-label="Próximo preset">›</button>
     </div>
-    <div id="stConnect" class="st-connect" hidden>
-      <p>Conecte a pedaleira para tocar.</p>
-      <div class="row"><button id="stUsb" class="primary">USB</button><button id="stBle" class="primary">Bluetooth</button></div>
-    </div>
-    <div id="stFx" class="st-fx"></div>
-    <!-- bancos: 4 botoes que levam direto a presets escolhidos; dois bancos (A e B) -->
+    <!-- bancos: 4 botoes que levam direto a presets escolhidos; dois bancos (A e B).
+         Logo abaixo do preset e maiores que os efeitos: e o que mais se usa no palco. -->
     <div id="stBanks" class="st-banks" hidden>
       <button id="stBankSw" class="st-bank-sw" title="Trocar de banco (A/B)"><small>BANCO</small><b id="stBankName">A</b></button>
       <div id="stBankBtns" class="st-bank-btns"></div>
       <button id="stBankEdit" class="st-bank-edit" title="Escolher os presets deste banco">✎</button>
     </div>
+    <div id="stConnect" class="st-connect" hidden>
+      <p>Conecte a pedaleira para tocar.</p>
+      <div class="row"><button id="stUsb" class="primary">USB</button><button id="stBle" class="primary">Bluetooth</button></div>
+    </div>
+    <div id="stFx" class="st-fx"></div>
     <div class="st-bottom">
       <button id="stCtl0" class="st-ctl" data-fs="0"></button>
       <button id="stCtl1" class="st-ctl" data-fs="1"></button>
@@ -388,13 +389,13 @@
     </form>
   </dialog>
 
-  <script src="lib/prst.js?v=2026.11.29-1"></script>
-  <script src="lib/webmidi_device.js?v=2026.11.29-1"></script>
-  <script src="lib/webmidi_write.js?v=2026.11.29-1"></script>
-  <script src="js/preset.js?v=2026.11.29-1"></script>
-  <script src="js/bulk.js?v=2026.11.29-1"></script>
-  <script src="js/equivalents.js?v=2026.11.29-1"></script>
-  <script src="js/device.js?v=2026.11.29-1"></script>
-  <script src="js/main.js?v=2026.11.29-1"></script>
+  <script src="lib/prst.js?v=2026.11.29-2"></script>
+  <script src="lib/webmidi_device.js?v=2026.11.29-2"></script>
+  <script src="lib/webmidi_write.js?v=2026.11.29-2"></script>
+  <script src="js/preset.js?v=2026.11.29-2"></script>
+  <script src="js/bulk.js?v=2026.11.29-2"></script>
+  <script src="js/equivalents.js?v=2026.11.29-2"></script>
+  <script src="js/device.js?v=2026.11.29-2"></script>
+  <script src="js/main.js?v=2026.11.29-2"></script>
 </body>
 </html>
