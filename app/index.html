@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor GP-5 / GP-50</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css?v=2026.11.19-2">
+  <link rel="stylesheet" href="css/style.css?v=2026.11.29-1">
   <script>
     // aplica o tema salvo antes de desenhar a pagina (evita piscar claro)
     try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -20,10 +20,13 @@
         <div id="connLabel" class="brand-sub">desconectada</div>
       </div>
     </div>
+    <!-- presets da pedaleira: setas, dois vizinhos de cada lado (clique para abrir) e a lista inteira no meio -->
     <div class="picker">
-      <button id="slotPrev" class="icon" title="Preset anterior (PgUp)" disabled>‹</button>
-      <select id="slotSelect" title="Preset na pedaleira" disabled><option>— conecte a pedaleira —</option></select>
-      <button id="slotNext" class="icon" title="Próximo preset (PgDn)" disabled>›</button>
+      <button id="slotPrev" class="icon nav" title="Preset anterior (← ou PgUp)" disabled>‹</button>
+      <div id="slotBefore" class="nbrs"></div>
+      <select id="slotSelect" title="Preset na pedaleira (lista completa)" disabled><option>— conecte a pedaleira —</option></select>
+      <div id="slotAfter" class="nbrs"></div>
+      <button id="slotNext" class="icon nav" title="Próximo preset (→ ou PgDn)" disabled>›</button>
     </div>
     <div class="actions">
       <button id="btnConnect" class="primary" title="Conectar pelo cabo USB">USB</button>
@@ -40,7 +43,7 @@
       <button data-view="viewDevice">Pedaleira</button>
       <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
     </div>
-    <span class="follow">versão 2026.11.19-2</span>
+    <span class="follow">versão 2026.11.29-1</span>
     <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
   </nav>
 
@@ -316,6 +319,12 @@
       <div class="row"><button id="stUsb" class="primary">USB</button><button id="stBle" class="primary">Bluetooth</button></div>
     </div>
     <div id="stFx" class="st-fx"></div>
+    <!-- bancos: 4 botoes que levam direto a presets escolhidos; dois bancos (A e B) -->
+    <div id="stBanks" class="st-banks" hidden>
+      <button id="stBankSw" class="st-bank-sw" title="Trocar de banco (A/B)"><small>BANCO</small><b id="stBankName">A</b></button>
+      <div id="stBankBtns" class="st-bank-btns"></div>
+      <button id="stBankEdit" class="st-bank-edit" title="Escolher os presets deste banco">✎</button>
+    </div>
     <div class="st-bottom">
       <button id="stCtl0" class="st-ctl" data-fs="0"></button>
       <button id="stCtl1" class="st-ctl" data-fs="1"></button>
@@ -365,13 +374,27 @@
     </form>
   </dialog>
 
-  <script src="lib/prst.js?v=2026.11.19-2"></script>
-  <script src="lib/webmidi_device.js?v=2026.11.19-2"></script>
-  <script src="lib/webmidi_write.js?v=2026.11.19-2"></script>
-  <script src="js/preset.js?v=2026.11.19-2"></script>
-  <script src="js/bulk.js?v=2026.11.19-2"></script>
-  <script src="js/equivalents.js?v=2026.11.19-2"></script>
-  <script src="js/device.js?v=2026.11.19-2"></script>
-  <script src="js/main.js?v=2026.11.19-2"></script>
+  <dialog id="bankDlg">
+    <form method="dialog">
+      <h2>Banco <span id="bankDlgName">A</span> · botão <span id="bankDlgPos">1</span></h2>
+      <label class="stack">Preset que este botão chama
+        <select id="bankDlgSlot"></select>
+      </label>
+      <div class="row end">
+        <button value="clear" formnovalidate>Deixar vazio</button>
+        <button value="cancel" formnovalidate>Cancelar</button>
+        <button value="ok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="lib/prst.js?v=2026.11.29-1"></script>
+  <script src="lib/webmidi_device.js?v=2026.11.29-1"></script>
+  <script src="lib/webmidi_write.js?v=2026.11.29-1"></script>
+  <script src="js/preset.js?v=2026.11.29-1"></script>
+  <script src="js/bulk.js?v=2026.11.29-1"></script>
+  <script src="js/equivalents.js?v=2026.11.29-1"></script>
+  <script src="js/device.js?v=2026.11.29-1"></script>
+  <script src="js/main.js?v=2026.11.29-1"></script>
 </body>
 </html>

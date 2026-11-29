@@ -720,23 +720,43 @@
     if (!dev) { S.devNames = null; S.pedalSlot = null; }
     renderPicker();
   }
+  const slotCount = () => (S.devNames && S.devNames.length) || 100;
+  const nameOf = (s) => ((S.devNames || []).find((n) => n.slot === s) || {});
   function renderPicker() {
     const sel = $("#slotSelect"), on = Device.isConnected() && !!S.devNames;
-    sel.disabled = $("#slotPrev").disabled = $("#slotNext").disabled = !on || live.starting || S.busy;
-    if (!on) { sel.innerHTML = `<option>${Device.isConnected() ? "lendo…" : "— conecte a pedaleira —"}</option>`; return; }
+    const off = !on || live.starting || S.busy;
+    sel.disabled = $("#slotPrev").disabled = $("#slotNext").disabled = off;
+    if (!on) {
+      sel.innerHTML = `<option>${Device.isConnected() ? "lendo…" : "— conecte a pedaleira —"}</option>`;
+      $("#slotBefore").innerHTML = $("#slotAfter").innerHTML = "";
+      return;
+    }
     const html = S.devNames.map((n) => `<option value="${n.slot}">${pad2(n.slot)}  ${esc(n.name)}</option>`).join("");
     if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
     if (S.pedalSlot != null) sel.value = S.pedalSlot;
+    // dois presets antes e dois depois do que esta tocando (dando a volta no fim da lista)
+    const c = S.pedalSlot ?? 0, n = slotCount();
+    const chip = (d) => {
+      const s = (((c + d) % n) + n) % n, nm = nameOf(s);
+      return `<button type="button" class="slot-chip${nm.empty ? " empty" : ""}" data-slot="${s}" ${off ? "disabled" : ""}
+        title="Abrir ${pad2(s)} ${esc(nm.name || "")}"><b>${pad2(s)}</b><span>${esc(nm.empty ? "(vazio)" : nm.name || "")}</span></button>`;
+    };
+    $("#slotBefore").innerHTML = [-2, -1].map(chip).join("");
+    $("#slotAfter").innerHTML = [1, 2].map(chip).join("");
   }
   // o seletor do topo e o preset tocando na pedaleira: abre no Editor
   $("#slotSelect").onchange = (e) => { showView("viewEditor"); openSlot(Number(e.target.value)); };
-  const stepSlot = (d) => {
-    if ($("#slotSelect").disabled || live.starting) return;
+  const goSlot = (s) => {
+    if ($("#slotSelect").disabled || live.starting || s === S.pedalSlot) return;
     if (!inStage()) showView("viewEditor");
-    openSlot(((S.pedalSlot ?? 0) + d + 100) % 100);
+    openSlot(s);
   };
+  const stepSlot = (d) => goSlot((((S.pedalSlot ?? 0) + d) % slotCount() + slotCount()) % slotCount());
   $("#slotPrev").onclick = () => stepSlot(-1);
   $("#slotNext").onclick = () => stepSlot(1);
+  $$(".picker .nbrs").forEach((el) => el.addEventListener("click", (e) => {
+    const b = e.target.closest(".slot-chip"); if (b && !b.disabled) goSlot(Number(b.dataset.slot));
+  }));
 
   function renderNames(names) {
     $("#devNames").innerHTML = names.map((n) => `<li class="${n.empty ? "empty" : ""}">${esc(n.name)}</li>`).join("");
@@ -928,9 +948,67 @@
   // Tela para tocar num tablet/celular: preset grande, um botao por bloco (liga/desliga),
   // CTL como o botao da pedaleira, TAP. Usa as mesmas acoes do Editor (ao vivo).
   const inStage = () => document.body.dataset.view === "viewStage";
-  const stage = { ctlOn: [false, false], ctlFor: null, wake: null };
+  const stage = { ctlOn: [false, false], ctlFor: null, wake: null, editBank: false, banks: loadStageBanks() };
+  // Bancos: dois (A e B) com 4 botoes cada, guardados neste navegador, separados por modelo
+  // (os slots da GP-5 e da GP-50 sao diferentes). { gp5: { cur: 0, slots: [[s,s,s,s],[s,s,s,s]] } }
+  const BANK_KEY = "bancosAoVivo", BANK_NAMES = "AB";
+  function loadStageBanks() { try { return JSON.parse(localStorage.getItem("bancosAoVivo")) || {}; } catch (e) { return {}; } }
+  function saveStageBanks() { try { localStorage.setItem(BANK_KEY, JSON.stringify(stage.banks)); } catch (e) {} }
+  function bankOf(key) {
+    let b = stage.banks[key];
+    const ok = b && Array.isArray(b.slots) && b.slots.length === 2 && b.slots.every((r) => Array.isArray(r) && r.length === 4);
+    if (!ok) b = stage.banks[key] = { cur: 0, slots: [[null, null, null, null], [null, null, null, null]] };
+    if (b.cur !== 0 && b.cur !== 1) b.cur = 0;
+    return b;
+  }
+  function renderStageBanks() {
+    const dev = Device.device(), on = Device.isConnected() && !!dev && !!S.devNames;
+    $("#stBanks").hidden = !on;
+    if (!on) return;
+    const bk = bankOf(dev.key), letter = BANK_NAMES[bk.cur];
+    $("#stBankName").textContent = letter;
+    $("#stBankEdit").classList.toggle("on", stage.editBank);
+    $("#stBankEdit").textContent = stage.editBank ? "✓" : "✎";
+    $("#stBankEdit").title = stage.editBank ? "Terminar de escolher" : "Escolher os presets deste banco";
+    $("#stBankBtns").innerHTML = bk.slots[bk.cur].map((s, i) => {
+      const empty = s == null || s >= slotCount(), nm = empty ? {} : nameOf(s);
+      const cls = ["st-bank", empty && "empty", !empty && s === S.pedalSlot && "current", stage.editBank && "editing"].filter(Boolean).join(" ");
+      return `<button type="button" class="${cls}" data-i="${i}" ${live.starting && !stage.editBank ? "disabled" : ""}>
+        <small>${letter}${i + 1}</small><b>${empty ? "+" : pad2(s)}</b><span>${empty ? "escolher" : esc(nm.name || "")}</span></button>`;
+    }).join("");
+  }
+  function pickBankSlot(bk, i) {
+    const dlg = $("#bankDlg"), sel = $("#bankDlgSlot"), s = bk.slots[bk.cur][i];
+    sel.innerHTML = (S.devNames || []).map((n) => `<option value="${n.slot}">${pad2(n.slot)}  ${esc(n.name)}${n.empty ? " (vazio)" : ""}</option>`).join("");
+    sel.value = s ?? S.pedalSlot ?? 0;
+    $("#bankDlgName").textContent = BANK_NAMES[bk.cur];
+    $("#bankDlgPos").textContent = i + 1;
+    dlg.returnValue = "";
+    dlg.onclose = () => {
+      if (dlg.returnValue === "ok") bk.slots[bk.cur][i] = Number(sel.value);
+      else if (dlg.returnValue === "clear") bk.slots[bk.cur][i] = null;
+      else return;
+      saveStageBanks(); renderStage();
+    };
+    dlg.showModal();
+  }
+  $("#stBankBtns").addEventListener("click", (e) => {
+    const t = e.target.closest(".st-bank"), dev = Device.device();
+    if (!t || t.disabled || !dev) return;
+    const bk = bankOf(dev.key), i = Number(t.dataset.i), s = bk.slots[bk.cur][i];
+    if (stage.editBank || s == null || s >= slotCount()) return pickBankSlot(bk, i);
+    goSlot(s);
+  });
+  $("#stBankSw").onclick = () => {
+    const dev = Device.device(); if (!dev) return;
+    const bk = bankOf(dev.key); bk.cur = 1 - bk.cur;
+    saveStageBanks(); renderStage();
+  };
+  $("#stBankEdit").onclick = () => { stage.editBank = !stage.editBank; renderStage(); };
+
   function renderStage() {
     if (!inStage()) return;
+    renderStageBanks();
     const dev = Device.device(), conn = Device.isConnected(), p = conn ? cur() : null;
     const d = p ? Preset.decode(p.bytes, catalogs[p.device]) : null;
     $("#stConnect").hidden = conn;
@@ -1022,12 +1100,14 @@
   // ---------- teclado ----------
   // 1..0 liga/desliga blocos, espaco = tap, PgUp/PgDn troca de preset, Ctrl/Cmd+Z desfaz.
   document.addEventListener("keydown", (e) => {
-    const typing = e.target.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea") || $("#saveDlg").open;
+    const typing = e.target.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]), select, textarea") || $("#saveDlg").open || $("#bankDlg").open;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !typing) { e.preventDefault(); undo(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey || !(inStage() || $("#viewEditor").classList.contains("active"))) return;
-    // no ao vivo as setas tambem trocam de preset (pedais de virar pagina mandam setas ou PgUp/PgDn)
-    const prev = e.key === "PageUp" || (inStage() && (e.key === "ArrowLeft" || e.key === "ArrowUp"));
-    const next = e.key === "PageDown" || (inStage() && (e.key === "ArrowRight" || e.key === "ArrowDown"));
+    // setas ← → trocam de preset (no ao vivo tambem ↑ ↓; pedais de virar pagina mandam setas ou
+    // PgUp/PgDn). Com um controle deslizante em foco, as setas continuam mexendo nele.
+    const arrowsFree = inStage() || !e.target.matches("input, select, textarea");
+    const prev = e.key === "PageUp" || (arrowsFree && e.key === "ArrowLeft") || (inStage() && e.key === "ArrowUp");
+    const next = e.key === "PageDown" || (arrowsFree && e.key === "ArrowRight") || (inStage() && e.key === "ArrowDown");
     if (prev) { e.preventDefault(); stepSlot(-1); }
     else if (next) { e.preventDefault(); stepSlot(1); }
     else if (e.key === " " && cur()) { e.preventDefault(); tap(); }

@@ -22,7 +22,7 @@ Pelo terminal: `python iniciar.py` (no Mac: `python3 iniciar.py`). Abre `http://
 Layout inspirado no editor [rvalladares.com/gp5/gpeditor](https://rvalladares.com/gp5/gpeditor/). Quatro telas:
 
 - **Editor** — um preset por vez. Conecte por **USB** ou **Bluetooth** no topo; o preset ativo da pedaleira abre sozinho e fica **ao vivo**: tudo que você muda soa na hora (fica na memória de trabalho até salvar).
-  - Seletor ‹ › no topo troca de preset na pedaleira (teclas PgUp/PgDn).
+  - No topo: setas ‹ › (ou as teclas ← → e PgUp/PgDn), os dois presets antes e os dois depois do atual para abrir com um clique, e a lista completa no meio.
   - **Cadeia de sinal:** clique num bloco para editar; duplo clique liga/desliga (teclas 1…0); arraste NR, PRE, MOD, DLY e RVB para mudar a ordem (o núcleo DST·N→S·AMP·CAB·EQ é fixo, como na pedaleira). Com o N→S ligado, AMP e CAB aparecem riscados (a pedaleira os ignora).
   - **Bloco:** modelo, liga/desliga e parâmetros. O Time do delay pode ser em ms ou sincronizado com o BPM (1/4, 1/8 pont. …).
   - **Tempo:** TAP (barra de espaço), BPM. Com o delay sincronizado (ou na GP-50) muda o BPM do preset; com o delay em ms (GP-5), ajusta o Time do delay em 1/4, 1/8 ou 1/8 pontuada.
@@ -37,7 +37,7 @@ Layout inspirado no editor [rvalladares.com/gp5/gpeditor](https://rvalladares.co
   - ligar/desligar um bloco;
   - CTL: definir, adicionar ou tirar blocos do CTL 1 ou 2 (a coluna CTL da tabela mostra o que cada preset usa).
 - **Pedaleira** — backups da sessão, User IRs e SnapTones (e quais presets usam cada um), nomes dos 100 slots e o log das mensagens que a pedaleira manda.
-- **Ao vivo** — tela de palco para tablet (pensada para 7" deitado) ou celular: ocupa a tela toda, com o número e o nome do preset grandes, um botão por bloco (toque liga/desliga), **CTL 1/CTL 2** (fazem o mesmo que o botão da pedaleira: invertem os blocos do CTL) e **TAP**. Troca de preset com ‹ ›, deslizando o dedo sobre o nome, ou com PgUp/PgDn e as setas (pedais de virar página por Bluetooth). Tem botão de tela cheia, e a tela não apaga enquanto o modo está aberto. Como no Editor, as mudanças ficam na memória de trabalho: o ponto laranja indica preset alterado e não salvo.
+- **Ao vivo** — tela de palco para tablet (pensada para 7" deitado) ou celular: ocupa a tela toda, com o número e o nome do preset grandes, um botão por bloco (toque liga/desliga), **CTL 1/CTL 2** (fazem o mesmo que o botão da pedaleira: invertem os blocos do CTL) e **TAP**. Troca de preset com ‹ ›, deslizando o dedo sobre o nome, ou com PgUp/PgDn e as setas (pedais de virar página por Bluetooth). **Bancos:** dois bancos (A e B) com 4 botões cada, que levam direto a um preset escolhido; ✎ escolhe o preset de cada botão (fica guardado no navegador do aparelho, separado para GP-5 e GP-50). Tem botão de tela cheia, e a tela não apaga enquanto o modo está aberto. Como no Editor, as mudanças ficam na memória de trabalho: o ponto laranja indica preset alterado e não salvo.
 
 **Acompanhar a pedaleira** (opção no topo): trocar de preset, mexer em knob, ligar/desligar bloco ou mudar a ordem na própria pedaleira aparece no editor na hora. Se o preset tem alterações suas não salvas, elas são mantidas.
 
