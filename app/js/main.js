@@ -256,14 +256,17 @@
     const on = d.ctl.map((m, fs) => ((m >> k) & 1 ? (d.ctl.length > 1 ? `C${fs + 1}` : "CTL") : "")).filter(Boolean);
     return on.length ? `<span class="ctl-mark" title="no ${on.join(" e ")}">${on.join(" ")}</span>` : "";
   };
+  // que equipamento desenhar para cada bloco (NR, PRE, DST, AMP, CAB, EQ, MOD, DLY, RVB, N→S)
+  const ART_KIND = ["gate", "pedal", "pedal", "amp", "cab", "eq", "pedal", "pedal", "pedal", "rack"];
   function renderChain(p, d) {
     const nsOn = d.blocks[NS].active;
     $("#chain").innerHTML = d.order.map((k) => {
-      const b = d.blocks[k], [label, , color] = BLOCK_INFO[k];
+      const b = d.blocks[k], [label, , color] = BLOCK_INFO[k], origin = originOf(b.model, b.entry);
       const cls = ["fx", b.active && "on", S.block === k && "sel", nsOn && (k === AMP || k === CAB) && "bypassed", !b.entry && "unknown"].filter(Boolean).join(" ");
-      const tip = `${label}: ${b.model}${b.entry && b.entry.origin ? " — " + b.entry.origin : ""}${nsOn && (k === AMP || k === CAB) ? " (ignorado: N→S ligado)" : ""}`;
+      const tip = `${label}: ${b.model}${origin ? " — " + origin : ""}${nsOn && (k === AMP || k === CAB) ? " (ignorado: N→S ligado)" : ""}`;
+      const art = Rig.blockArt({ kind: ART_KIND[k], model: b.model, origin, tag: label, color, on: b.active });
       return `<div class="${cls}" style="--c:${color}" data-k="${k}" draggable="${Preset.MOVABLE.has(k)}" title="${esc(tip)}">
-        <span class="led"></span>${ctlMark(d, k)}<span class="glyph">${esc(label)}</span><span class="model">${esc(b.model)}</span></div>`;
+        ${ctlMark(d, k)}<span class="fx-art">${art}</span><span class="fx-tag">${esc(label)}</span><span class="model">${esc(b.model)}</span></div>`;
     }).join("");
   }
   const chainEl = $("#chain");
@@ -272,7 +275,8 @@
     // so troca a selecao, sem redesenhar a cadeia (senao o duplo clique perde o elemento)
     S.block = Number(t.dataset.k);
     $$(".fx", chainEl).forEach((x) => x.classList.toggle("sel", x === t));
-    renderBlock(p, Preset.decode(p.bytes, catalogs[p.device]));
+    const d = Preset.decode(p.bytes, catalogs[p.device]);
+    renderRig(p, d); renderBlock(p, d); renderList(p, d);
   });
   chainEl.addEventListener("dblclick", (e) => {
     const t = e.target.closest(".fx"); if (!t) return;
@@ -316,69 +320,244 @@
   });
 
   // ---------- editor: bloco selecionado ----------
-  function modelOptions(module, device, fxid) {
-    const list = catalogs[device].models(module);
-    const opts = list.map((m) => `<option value="${m.fxid}" ${m.fxid === fxid ? "selected" : ""}>${esc(catalogs[device].label(m.fxid))}${m.origin ? " — " + esc(m.origin) : ""}</option>`);
-    if (!list.some((m) => m.fxid === fxid)) opts.unshift(`<option value="${fxid}" selected>#${fxid.toString(16)} (fora do catálogo)</option>`);
-    return opts.join("");
+  // Parametros numericos viram knobs: arrastar (para cima/direita aumenta; Shift = fino),
+  // roda do mouse, setas do teclado, duplo clique volta ao padrao, e o numero embaixo
+  // aceita digitar. Enquanto gira, o valor vai para a pedaleira (ao vivo); ao soltar, fica
+  // no preset (desfazer).
+  // origem dos modelos ("inspirado em"): a GP-5 nao traz a dos gabinetes; usa a da GP-50 pelo nome
+  const ORIGIN = new Map();
+  for (const key of ["gp50", "gp5"]) for (const mod of new Set(Preset.BLOCKS)) {
+    for (const m of catalogs[key].models(mod)) { const l = catalogs[key].label(m.fxid); if (m.origin && !ORIGIN.has(l)) ORIGIN.set(l, m.origin); }
   }
+  const originOf = (label, entry) => (entry && entry.origin) || ORIGIN.get(label) || "";
   const fmt = (v, step) => +v.toFixed(step && step < 1 ? 2 : 0);
+  const kAttrs = (pr) => `data-alg="${pr.algId}" data-min="${pr.min}" data-max="${pr.max}" data-step="${pr.step || 1}" data-def="${pr.default ?? pr.min}"`;
+  function knobHtml(pr, v) {
+    const f = clamp((v - pr.min) / ((pr.max - pr.min) || 1), 0, 1);
+    return `<div class="knob" role="slider" tabindex="0" ${kAttrs(pr)} aria-label="${esc(pr.name)}" aria-valuemin="${pr.min}" aria-valuemax="${pr.max}"
+      aria-valuenow="${v}" style="--p:${f}" title="arraste, use a roda do mouse ou as setas · duplo clique: valor padrão"><span class="knob-cap"></span></div>`;
+  }
   function renderBlock(p, d) {
     const k = S.block, b = d.blocks[k], [label, title, color] = BLOCK_INFO[k];
-    const module = b.entry ? b.entry.module : Preset.BLOCKS[k];
-    const desc = b.entry ? [b.entry.fxtitle, b.entry.origin].filter((x) => x && x.trim()).join(" · ") : "modelo fora do catálogo";
-    const params = b.params.map((pr) => {
-      const v = fmt(pr.value, pr.step), id = `prm-${k}-${pr.algId}`;
+    const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest(".knob");
+    const refocus = focused && blockEl.contains(focused) ? focused.dataset.alg : null;
+    const desc = b.entry ? [b.entry.fxtitle, originOf(b.model, b.entry)].filter((x) => x && x.trim()).join(" · ") : "modelo fora do catálogo";
+    const cells = b.params.map((pr) => {
+      const v = fmt(pr.value, pr.step);
+      const num = `<input type="number" min="${pr.min}" max="${pr.max}" step="${pr.step || 1}" data-alg="${pr.algId}" value="${v}" aria-label="${esc(pr.name)} (valor)">`;
       if (k === DLY && pr.algId === DLY_TIME && pr.unit === "ms") {
         const synced = isSynced(pr);
         const opts = `<option value="ms" ${synced ? "" : "selected"}>ms</option>` + DIVS.map((n, i) => `<option value="${i}" ${synced && Math.round(pr.value) === i ? "selected" : ""}>♪ ${n}</option>`).join("");
-        const attrs = `min="${pr.min}" max="${pr.max}" step="${pr.step || 1}" data-alg="${pr.algId}"`;
-        return `<div class="param"><div class="param-head"><label for="${id}">${esc(pr.name)}</label>
-            <span class="pval"><select data-sync="${pr.algId}" title="ms ou sincronizado com o BPM do preset">${opts}</select>
-            ${synced ? "" : `<input type="number" ${attrs} value="${v}" aria-label="${esc(pr.name)}">`}</span></div>
-          ${synced ? `<p class="muted small">Sincronizado com o BPM do preset (cartão Tempo).</p>` : `<input id="${id}" type="range" ${attrs} value="${v}">`}</div>`;
+        const sel = `<select data-sync="${pr.algId}" title="ms ou sincronizado com o BPM do preset">${opts}</select>`;
+        return synced
+          ? `<div class="kn kn-sync"><div class="knob-sync" title="Sincronizado com o BPM do preset">♪</div><span class="kn-name">${esc(pr.name)}</span>${sel}</div>`
+          : `<div class="kn">${knobHtml(pr, v)}<span class="kn-name">${esc(pr.name)}</span><span class="kn-val">${num}<small>ms</small></span>${sel}</div>`;
       }
       if (pr.toggle) {
-        return `<div class="param"><div class="param-head"><label for="${id}">${esc(pr.name)}</label>
-          <span class="switch"><input id="${id}" type="checkbox" data-alg="${pr.algId}" ${v ? "checked" : ""}><span></span></span></div></div>`;
+        return `<div class="kn kn-toggle"><span class="switch"><input type="checkbox" data-alg="${pr.algId}" ${v ? "checked" : ""} aria-label="${esc(pr.name)}"><span></span></span><span class="kn-name">${esc(pr.name)}</span></div>`;
       }
-      const attrs = `min="${pr.min}" max="${pr.max}" step="${pr.step || 1}" data-alg="${pr.algId}"`;
-      return `<div class="param"><div class="param-head"><label for="${id}">${esc(pr.name)}</label>
-          <span class="pval"><input type="number" ${attrs} value="${v}" aria-label="${esc(pr.name)}"> ${esc(pr.unit || "")}</span></div>
-        <input id="${id}" type="range" ${attrs} value="${v}"></div>`;
+      return `<div class="kn">${knobHtml(pr, v)}<span class="kn-name">${esc(pr.name)}</span><span class="kn-val">${num}${pr.unit ? `<small>${esc(pr.unit)}</small>` : ""}</span></div>`;
     }).join("");
     const bypassNote = d.blocks[NS].active && (k === AMP || k === CAB) ? `<p class="warn small">Com o N→S ligado, a pedaleira ignora o ${label}.</p>` : "";
-    $("#blockCard").innerHTML = `
+    blockEl.style.setProperty("--c", color);
+    // o modelo e um botao que abre o menu suspenso (#mdlPop, fixo no cartao) sobre os knobs
+    $("#blkHead").innerHTML = `
       <div class="blk-head"><span class="glyph" style="--c:${color}">${esc(label)}</span>
-        <div class="blk-title"><b>${esc(title)}</b><span class="muted small">${b.active ? "ligado" : "desligado"} · tecla ${KEY_BLOCKS.indexOf(k) === 9 ? 0 : KEY_BLOCKS.indexOf(k) + 1}</span></div>
-        <span class="switch" title="ligar/desligar (duplo clique na cadeia)"><input type="checkbox" data-act ${b.active ? "checked" : ""} aria-label="ligar/desligar ${esc(label)}"><span></span></span></div>
-      <select class="blk-model" data-model aria-label="Modelo">${modelOptions(module, p.device, b.fxid)}</select>
-      <p class="blk-desc">${esc(desc)}</p>${bypassNote}
-      ${params || `<p class="empty-params">Este modelo não tem parâmetros.</p>`}`;
+        <button type="button" class="mdl-btn" aria-haspopup="listbox" aria-expanded="${!!S.mdlOpen}" title="Trocar o modelo deste bloco">
+          <span class="blk-title"><b>${esc(b.model)}</b><span class="muted small">${esc(title)} · ${b.active ? "ligado" : "desligado"} · tecla ${KEY_BLOCKS.indexOf(k) === 9 ? 0 : KEY_BLOCKS.indexOf(k) + 1}</span></span>
+          <span class="caret" aria-hidden="true">▾</span></button>
+        <span class="switch" title="ligar/desligar (duplo clique na cadeia)"><input type="checkbox" data-act ${b.active ? "checked" : ""} aria-label="ligar/desligar ${esc(label)}"><span></span></span></div>`;
+    $("#blkBody").innerHTML = `<p class="blk-desc">${esc(desc)}</p>${bypassNote}
+      ${cells ? `<div class="knobs">${cells}</div>` : `<p class="empty-params">Este modelo não tem parâmetros.</p>`}`;
+    if (S.mdlFor !== k) { S.mdlFor = k; showModels(false); }
+    if (refocus != null) { const el = $(`.knob[data-alg="${refocus}"]`, blockEl); if (el) el.focus({ preventScroll: true }); }
   }
   const blockEl = $("#blockCard");
-  blockEl.addEventListener("input", (e) => { // espelha range <-> numero e manda o valor na hora (ao vivo)
-    const el = e.target; if (!el.dataset.alg || el.type === "checkbox" || el.value === "") return;
-    $$(`input[data-alg="${el.dataset.alg}"]`, blockEl).forEach((o) => o !== el && (o.value = el.value));
-    if (isLiveCurrent()) Device.liveParam(S.block, Number(el.dataset.alg), Number(el.value));
+  const kNum = (el, a) => Number(el.dataset[a]);
+  function quant(el, v) {
+    const min = kNum(el, "min"), st = kNum(el, "step") || 1;
+    return clamp(+(Math.round((v - min) / st) * st + min).toFixed(4), min, kNum(el, "max"));
+  }
+  function showKnob(el, v) {
+    el.style.setProperty("--p", clamp((v - kNum(el, "min")) / ((kNum(el, "max") - kNum(el, "min")) || 1), 0, 1));
+    el.setAttribute("aria-valuenow", v);
+    const num = $(`input[type=number][data-alg="${el.dataset.alg}"]`, blockEl);
+    if (num && document.activeElement !== num) num.value = fmt(v, kNum(el, "step"));
+  }
+  // mostra e manda para a pedaleira (ao vivo), sem gravar no preset ainda
+  function previewKnob(el, v) {
+    v = quant(el, v);
+    if (v !== Number(el.getAttribute("aria-valuenow"))) {
+      showKnob(el, v);
+      if (isLiveCurrent()) Device.liveParam(S.block, Number(el.dataset.alg), v);
+    }
+    return v;
+  }
+  function commitParam(alg, v) {
+    const p = cur(); if (!p) return;
+    setBytes(p, Preset.writeBlock(p.bytes, S.block, { values: { [alg]: v } }));
+    renderAll();
+  }
+  let turn = null, settle = null;
+  const commitSoon = (el) => {
+    clearTimeout(settle);
+    const alg = Number(el.dataset.alg);
+    settle = setTimeout(() => commitParam(alg, Number(el.getAttribute("aria-valuenow"))), 300);
+  };
+  blockEl.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest(".knob"); if (!el || e.button > 0) return;
+    e.preventDefault(); el.focus({ preventScroll: true });
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* sem captura: segue sem ela */ }
+    const v0 = Number(el.getAttribute("aria-valuenow"));
+    turn = { el, id: e.pointerId, x: e.clientX, y: e.clientY, v0, v: v0 };
+    el.classList.add("turning");
+  });
+  blockEl.addEventListener("pointermove", (e) => {
+    if (!turn || e.pointerId !== turn.id) return;
+    const { el } = turn, range = kNum(el, "max") - kNum(el, "min");
+    const px = (turn.y - e.clientY) + (e.clientX - turn.x); // 160 px = volta inteira (Shift: 4x mais fino)
+    turn.v = previewKnob(el, turn.v0 + (px / (e.shiftKey ? 640 : 160)) * range);
+  });
+  const endTurn = (e) => {
+    if (!turn || e.pointerId !== turn.id) return;
+    const { el, v, v0 } = turn; turn = null;
+    el.classList.remove("turning");
+    if (v !== v0) commitParam(Number(el.dataset.alg), v);
+  };
+  blockEl.addEventListener("pointerup", endTurn);
+  blockEl.addEventListener("pointercancel", endTurn);
+  blockEl.addEventListener("dblclick", (e) => {
+    const el = e.target.closest(".knob"); if (!el) return;
+    const v = previewKnob(el, kNum(el, "def"));
+    commitParam(Number(el.dataset.alg), v);
+  });
+  blockEl.addEventListener("wheel", (e) => {
+    const el = e.target.closest(".knob"); if (!el) return;
+    e.preventDefault();
+    const st = kNum(el, "step") || 1, inc = Math.max(st, (kNum(el, "max") - kNum(el, "min")) / 100);
+    previewKnob(el, Number(el.getAttribute("aria-valuenow")) + (e.deltaY < 0 ? inc : -inc) * (e.shiftKey ? 0.2 : 1));
+    commitSoon(el);
+  }, { passive: false });
+  blockEl.addEventListener("keydown", (e) => {
+    const el = e.target.closest(".knob"); if (!el) return;
+    const st = kNum(el, "step") || 1, big = Math.max(st, (kNum(el, "max") - kNum(el, "min")) / 10), now = Number(el.getAttribute("aria-valuenow"));
+    const d = { ArrowUp: st, ArrowRight: st, ArrowDown: -st, ArrowLeft: -st, PageUp: big, PageDown: -big }[e.key];
+    let v;
+    if (d != null) v = now + d * (e.shiftKey ? 10 : 1);
+    else if (e.key === "Home") v = kNum(el, "min");
+    else if (e.key === "End") v = kNum(el, "max");
+    else return;
+    e.preventDefault(); e.stopPropagation(); // nao troca de preset com as setas
+    previewKnob(el, v);
+    commitSoon(el);
+  });
+  blockEl.addEventListener("input", (e) => { // digitando o numero: gira o knob e manda na hora (ao vivo)
+    const el = e.target; if (!el.dataset.alg || el.type !== "number" || el.value === "") return;
+    const v = clamp(Number(el.value), Number(el.min), Number(el.max)), kn = $(`.knob[data-alg="${el.dataset.alg}"]`, blockEl);
+    if (kn) showKnob(kn, v);
+    if (isLiveCurrent()) Device.liveParam(S.block, Number(el.dataset.alg), v);
   });
   blockEl.addEventListener("change", (e) => {
     const p = cur(), el = e.target, k = S.block;
-    if (!p) return;
+    if (!p || el.closest("#mdlPop")) return;
     if (el.dataset.act !== undefined) setBytes(p, Preset.writeBlock(p.bytes, k, { active: el.checked }));
     else if (el.dataset.sync !== undefined) {
       const pr = catalogs[p.device].get(Preset.readBlock(p.bytes, k).fxid).params.find((x) => x.algId === Number(el.dataset.sync));
       setBytes(p, Preset.writeBlock(p.bytes, k, { values: { [el.dataset.sync]: el.value === "ms" ? pr.default : Number(el.value) } }));
-    }
-    else if (el.dataset.model !== undefined) {
-      const fxid = Number(el.value) >>> 0;
-      setBytes(p, Preset.writeBlock(p.bytes, k, { fxid, params: Preset.defaultParams(catalogs[p.device].get(fxid)) }));
     } else if (el.dataset.alg) {
       let v = el.type === "checkbox" ? (el.checked ? 1 : 0) : Number(el.value);
       if (el.type === "number") v = clamp(v, Number(el.min), Number(el.max));
       setBytes(p, Preset.writeBlock(p.bytes, k, { values: { [el.dataset.alg]: v } }));
     }
     renderAll();
+  });
+
+  // ---------- editor: menu de modelos (suspenso, sobre os knobs) ----------
+  // Todos os modelos do bloco selecionado que a pedaleira tem, com busca; clique troca o
+  // modelo (os parametros voltam ao padrao do modelo novo, como na pedaleira).
+  function setModel(fxid) {
+    const p = cur(); if (!p) return;
+    showModels(false);
+    if (Preset.readBlock(p.bytes, S.block).fxid === fxid) return;
+    setBytes(p, Preset.writeBlock(p.bytes, S.block, { fxid, params: Preset.defaultParams(catalogs[p.device].get(fxid)) }));
+    renderAll();
+  }
+  function showModels(open) {
+    S.mdlOpen = !!open;
+    $("#mdlPop").hidden = !open;
+    const btn = $(".mdl-btn", blockEl); if (btn) btn.setAttribute("aria-expanded", String(!!open));
+    if (!open) return;
+    const p = cur(); if (!p) return;
+    $("#fxSearch").value = ""; S.listFor = null;
+    renderList(p, Preset.decode(p.bytes, catalogs[p.device]));
+    $("#fxSearch").focus({ preventScroll: true });
+  }
+  blockEl.addEventListener("click", (e) => { if (e.target.closest(".mdl-btn")) showModels(!S.mdlOpen); });
+  document.addEventListener("pointerdown", (e) => { if (S.mdlOpen && !e.target.closest("#mdlPop, .mdl-btn")) showModels(false); });
+  $("#mdlPop").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); showModels(false); const b = $(".mdl-btn", blockEl); if (b) b.focus(); }
+    else if (e.key === "ArrowDown" && e.target === $("#fxSearch")) { e.preventDefault(); e.stopPropagation(); const f = $("button.fxi", $("#fxListItems")); if (f) f.focus(); }
+    else if (e.key === "Enter" && e.target === $("#fxSearch")) { e.preventDefault(); const f = $("button.fxi", $("#fxListItems")); if (f) f.click(); }
+  });
+  function renderList(p, d) {
+    const k = S.block, b = d.blocks[k];
+    const cat = catalogs[p.device], module = b.entry ? b.entry.module : Preset.BLOCKS[k];
+    const list = cat.models(module), box = $("#fxListItems");
+    if (S.listBlock !== k) { S.listBlock = k; $("#fxSearch").value = ""; }
+    const q = $("#fxSearch").value.trim().toLowerCase();
+    const items = list.map((m) => {
+      const name = cat.label(m.fxid);
+      return { fxid: m.fxid, name, sub: [m.fxtitle, originOf(name, m)].filter((x) => x && x.trim() && x !== name).join(" · ") };
+    }).filter((m) => !q || `${m.name} ${m.sub}`.toLowerCase().includes(q));
+    $("#fxListCount").textContent = `${list.length} modelos · ${p.device === "gp50" ? "GP-50" : "GP-5"}`;
+    let html = items.map((m) => `<button type="button" role="option" class="fxi${m.fxid === b.fxid ? " sel" : ""}" data-fxid="${m.fxid}" aria-selected="${m.fxid === b.fxid}">
+      <b>${esc(m.name)}</b>${m.sub ? `<small>${esc(m.sub)}</small>` : ""}</button>`).join("");
+    if (!list.some((m) => m.fxid === b.fxid)) html = `<div class="fxi sel off"><b>#${b.fxid.toString(16)}</b><small>fora do catálogo desta pedaleira</small></div>` + html;
+    box.innerHTML = html || `<p class="muted small">Nenhum modelo com “${esc(q)}”.</p>`;
+    const key = `${p.id}:${k}:${b.fxid}`;
+    if (S.listFor !== key) { // centraliza o modelo atual quando muda o bloco ou o modelo
+      S.listFor = key;
+      const sel = $(".fxi.sel", box);
+      box.scrollTop = sel ? sel.offsetTop - box.clientHeight / 2 + sel.offsetHeight / 2 : 0;
+    }
+  }
+  $("#fxListItems").addEventListener("click", (e) => { const t = e.target.closest("button.fxi"); if (t) setModel(Number(t.dataset.fxid) >>> 0); });
+  $("#fxListItems").addEventListener("keydown", (e) => { // setas sobem e descem na lista
+    const t = e.target.closest("button.fxi"); if (!t || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    e.preventDefault(); e.stopPropagation();
+    const all = $$("button.fxi", $("#fxListItems")), i = all.indexOf(t);
+    const n = all[clamp(i + (e.key === "ArrowDown" ? 1 : -1), 0, all.length - 1)]; if (n) n.focus();
+  });
+  $("#fxSearch").addEventListener("input", () => { const p = cur(); if (p) renderList(p, Preset.decode(p.bytes, catalogs[p.device])); });
+
+  // ---------- editor: amplificador e gabinete (desenho) ----------
+  // O quadro ao lado dos knobs mostra o equipamento do bloco selecionado: amp sobre a caixa
+  // (AMP e CAB), pedal (PRE, DST, NR, MOD, DLY, RVB), equalizador grafico (EQ) ou rack (N→S),
+  // com os knobs nos nomes e posicoes reais dos parametros. O footswitch liga/desliga.
+  const artParams = (b) => b.params.map((pr) => ({ name: pr.name, toggle: !!pr.toggle, on: !!pr.value, f: (pr.value - pr.min) / ((pr.max - pr.min) || 1) }));
+  function renderRig(p, d) {
+    const k = S.block, a = d.blocks[AMP], c = d.blocks[CAB], ns = d.blocks[NS].active;
+    const info = (b) => ({ label: b.model, origin: originOf(b.model, b.entry), on: b.active && !ns });
+    const line = (kk, b) => `<button type="button" data-k="${kk}" class="${k === kk ? "sel" : ""}"><span class="glyph-sm" style="--c:${BLOCK_INFO[kk][2]}">${BLOCK_INFO[kk][0]}</span>
+      <span class="min0"><b>${esc(b.model)}</b>${b.active ? "" : ` <em>(desligado)</em>`}<small>${esc(originOf(b.model, b.entry))}</small></span></button>`;
+    if (k === AMP || k === CAB) {
+      const amp = { ...info(a), knobs: artParams(a).filter((x) => !x.toggle).slice(0, 7) };
+      $("#rigArt").innerHTML = Rig.svg({ amp, cab: info(c), capture: ns });
+      $("#rigCap").innerHTML = line(AMP, a) + line(CAB, c) + (ns ? `<p class="warn small">N→S ligado: a pedaleira toca a captura e ignora AMP e CAB.</p>` : "");
+    } else {
+      const b = d.blocks[k], [label, title, color] = BLOCK_INFO[k];
+      $("#rigArt").innerHTML = Rig.bigArt({ kind: ART_KIND[k], model: b.model, tag: label, color, on: b.active, params: artParams(b) });
+      const origin = originOf(b.model, b.entry);
+      $("#rigCap").innerHTML = `<div class="rig-one"><span class="glyph-sm" style="--c:${color}">${esc(label)}</span>
+        <span class="min0"><b>${esc(b.model)}</b>${b.active ? "" : ` <em>(desligado)</em>`}<small>${esc([title, origin].filter(Boolean).join(" · "))}</small></span></div>`;
+    }
+  }
+  $(".rig").addEventListener("click", (e) => {
+    const p = cur(); if (!p) return;
+    if (e.target.closest(".rig-fs")) return toggleBlock(S.block); // pisar no footswitch do desenho
+    const t = e.target.closest("[data-k]"); if (!t) return;
+    S.block = Number(t.dataset.k);
+    renderEditor();
   });
 
   // ---------- editor: tempo e volume ----------
@@ -472,7 +651,7 @@
     save.classList.toggle("dirty", !!p && (isDirty(p) || (live.id === p.id && p.source !== "pedaleira")));
     if (!p) return;
     const d = Preset.decode(p.bytes, catalogs[p.device]);
-    renderHead(p, d); renderChain(p, d); renderBlock(p, d); renderTools(p, d); renderCtl(p, d); renderLive(p);
+    renderHead(p, d); renderChain(p, d); renderRig(p, d); renderBlock(p, d); renderList(p, d); renderTools(p, d); renderCtl(p, d); renderLive(p);
   }
 
   // ---------- ao vivo ----------
@@ -1034,8 +1213,10 @@
     $("#stFx").innerHTML = d.order.map((k) => {
       const b = d.blocks[k], [label, , color] = BLOCK_INFO[k];
       const cls = ["fx", b.active && "on", nsOn && (k === AMP || k === CAB) && "bypassed", !b.entry && "unknown"].filter(Boolean).join(" ");
-      return `<button type="button" class="${cls}" style="--c:${color}" data-k="${k}" aria-pressed="${b.active}">
-        <span class="led"></span>${ctlMark(d, k)}<span class="glyph">${esc(label)}</span><span class="model">${esc(b.model)}</span></button>`;
+      // o equipamento de cada bloco (pedal, rack, amp ou caixa), como na cadeia do Editor
+      const art = Rig.blockArt({ kind: ART_KIND[k], model: b.model, origin: originOf(b.model, b.entry), tag: label, color, on: b.active });
+      return `<button type="button" class="${cls}" style="--c:${color}" data-k="${k}" aria-pressed="${b.active}" aria-label="${esc(`${label} ${b.model}`)}">
+        <span class="led"></span>${ctlMark(d, k)}<span class="st-art">${art}</span><span class="st-tag">${esc(label)}</span><span class="model">${esc(b.model)}</span></button>`;
     }).join("");
   }
   $("#stFx").addEventListener("click", (e) => {
@@ -1105,7 +1286,7 @@
     if (typing || e.ctrlKey || e.metaKey || e.altKey || !(inStage() || $("#viewEditor").classList.contains("active"))) return;
     // setas ← → trocam de preset (no ao vivo tambem ↑ ↓; pedais de virar pagina mandam setas ou
     // PgUp/PgDn). Com um controle deslizante em foco, as setas continuam mexendo nele.
-    const arrowsFree = inStage() || !e.target.matches("input, select, textarea");
+    const arrowsFree = inStage() || !e.target.closest("input, select, textarea, .knob, .fxitems");
     const prev = e.key === "PageUp" || (arrowsFree && e.key === "ArrowLeft") || (inStage() && e.key === "ArrowUp");
     const next = e.key === "PageDown" || (arrowsFree && e.key === "ArrowRight") || (inStage() && e.key === "ArrowDown");
     if (prev) { e.preventDefault(); stepSlot(-1); }

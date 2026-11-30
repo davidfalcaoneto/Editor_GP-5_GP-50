@@ -5,13 +5,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor GP-5 / GP-50</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css?v=2026.11.29-2">
+  <link rel="stylesheet" href="css/style.css?v=2026.11.30-1">
   <script>
     // aplica o tema salvo antes de desenhar a pagina (evita piscar claro)
     try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
 </head>
 <body data-conn="off" data-view="viewEditor">
+  <!-- topo (preso ao rolar): menu das telas e, abaixo, a conexao e os presets -->
+  <div class="topbar">
+  <nav class="viewbar">
+    <div class="views">
+      <button data-view="viewEditor" class="active">Editor</button>
+      <button data-view="viewLibrary">Biblioteca <span id="libCount" class="badge"></span></button>
+      <button data-view="viewDevice">Pedaleira</button>
+      <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
+    </div>
+    <span class="follow">versão 2026.11.30-1</span>
+    <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
+  </nav>
   <header class="appbar">
     <div class="brand">
       <span class="conn-dot" aria-hidden="true"></span>
@@ -35,17 +47,7 @@
       <button id="btnTheme" class="icon" title="Tema: automático">◐</button>
     </div>
   </header>
-
-  <nav class="viewbar">
-    <div class="views">
-      <button data-view="viewEditor" class="active">Editor</button>
-      <button data-view="viewLibrary">Biblioteca <span id="libCount" class="badge"></span></button>
-      <button data-view="viewDevice">Pedaleira</button>
-      <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
-    </div>
-    <span class="follow">versão 2026.11.29-2</span>
-    <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
-  </nav>
+  </div>
 
   <div id="progress" class="progress" hidden><div class="bar"></div><span class="txt"></span><button id="btnStop">Parar</button></div>
   <div id="toast" class="toast" role="status" hidden></div>
@@ -91,7 +93,22 @@
         <div id="chain" class="chain"></div>
       </section>
 
-      <section id="blockCard" class="card area-block"></section>
+      <!-- amplificador sobre o gabinete do preset (clique para editar cada um) -->
+      <section class="card area-rig rig">
+        <div id="rigArt" class="rig-art"></div>
+        <div id="rigCap" class="rig-cap"></div>
+      </section>
+
+      <!-- bloco selecionado: o modelo e um menu suspenso (abre sobre os knobs, com busca) -->
+      <section id="blockCard" class="card area-block">
+        <div id="blkHead"></div>
+        <div id="mdlPop" class="mdl-pop" hidden>
+          <div class="mdl-pop-h"><span id="fxListCount" class="muted small"></span>
+            <input id="fxSearch" type="search" placeholder="Buscar modelo…" autocomplete="off" spellcheck="false"></div>
+          <div id="fxListItems" class="fxitems" role="listbox" aria-label="Modelos do bloco"></div>
+        </div>
+        <div id="blkBody"></div>
+      </section>
 
       <div class="area-tools tools">
         <section class="card">
@@ -389,13 +406,14 @@
     </form>
   </dialog>
 
-  <script src="lib/prst.js?v=2026.11.29-2"></script>
-  <script src="lib/webmidi_device.js?v=2026.11.29-2"></script>
-  <script src="lib/webmidi_write.js?v=2026.11.29-2"></script>
-  <script src="js/preset.js?v=2026.11.29-2"></script>
-  <script src="js/bulk.js?v=2026.11.29-2"></script>
-  <script src="js/equivalents.js?v=2026.11.29-2"></script>
-  <script src="js/device.js?v=2026.11.29-2"></script>
-  <script src="js/main.js?v=2026.11.29-2"></script>
+  <script src="lib/prst.js?v=2026.11.30-1"></script>
+  <script src="lib/webmidi_device.js?v=2026.11.30-1"></script>
+  <script src="lib/webmidi_write.js?v=2026.11.30-1"></script>
+  <script src="js/preset.js?v=2026.11.30-1"></script>
+  <script src="js/bulk.js?v=2026.11.30-1"></script>
+  <script src="js/equivalents.js?v=2026.11.30-1"></script>
+  <script src="js/rig.js?v=2026.11.30-1"></script>
+  <script src="js/device.js?v=2026.11.30-1"></script>
+  <script src="js/main.js?v=2026.11.30-1"></script>
 </body>
 </html>
