@@ -114,9 +114,45 @@ body[data-conn="on"] #btnConnect, body[data-conn="on"] #btnConnectBle { display:
 .view.active { display: block; }
 
 /* ---------- editor ---------- */
-.hint { display: flex; gap: 16px; align-items: flex-start; background: linear-gradient(135deg, var(--accent-soft), transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); margin-bottom: 16px; }
-.hint ol { margin: 0 0 8px; padding-left: 18px; color: var(--muted); }
-.hint-icon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 20px; flex-shrink: 0; }
+/* desconectada: a pedaleira desenhada num "palco" (luz de cima), sem quadro */
+.hello { text-align: center; padding: 28px 8px 8px; margin-bottom: 16px; background: radial-gradient(ellipse 50% 70% at 50% 0%, color-mix(in srgb, var(--text) 7%, transparent), transparent 70%); }
+.hello h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .2px; }
+.hello-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr); align-items: center; gap: 0; max-width: 1100px; margin: 0 auto; }
+.hello-pedal { width: 100%; height: auto; display: block; overflow: visible; }
+.hello-side { display: flex; flex-direction: column; gap: 8px; padding: 0 12px; }
+.hello-side.usb { align-items: flex-end; text-align: right; }
+.hello-side.ble { align-items: flex-start; text-align: left; }
+.hello-side p { margin: 0; color: var(--muted); font-size: 13px; max-width: 220px; }
+.hello-k { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); }
+.hello .nosupport { max-width: 720px; margin: 12px auto 0; text-align: left; }
+.hello-foot { margin: 14px 0 0; }
+.hp-cable { fill: none; stroke: #2a2e35; stroke-width: 7; stroke-linecap: round; }
+:root[data-theme="light"] .hp-cable { stroke: #59606b; }
+.hp-plug { fill: #8d939c; stroke: #2a2e35; }
+.hp-lcd { fill: #12324d; }
+.hp-txt { fill: #8fd0ff; font: 700 22px ui-monospace, Consolas, monospace; letter-spacing: 2px; }
+.hp-txt.small { font-size: 13px; letter-spacing: 1.5px; }
+.hp-cursor { animation: hpblink 1s steps(1) infinite; }
+.hp-busy { display: none; }
+.hp-led { fill: #3b2020; }
+.hp-btlogo { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.hp-wave { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; opacity: .15; animation: hpwave 2.4s ease-in-out infinite; }
+.hp-wave.w2 { animation-delay: .3s; } .hp-wave.w3 { animation-delay: .6s; }
+@keyframes hpblink { 50% { opacity: 0; } }
+@keyframes hpwave { 30% { opacity: .9; } 70%, 100% { opacity: .15; } }
+/* conectando: o visor muda e os LEDs piscam */
+body[data-conn="busy"] .hp-idle { display: none; }
+body[data-conn="busy"] .hp-busy { display: inline; }
+body[data-conn="busy"] .hp-led { fill: var(--warn); animation: pulse .9s ease-in-out infinite; }
+body[data-conn="busy"] .hp-led:nth-of-type(2) { animation-delay: .3s; }
+body[data-conn="busy"] .hp-dots { animation: hpblink .8s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .hp-wave, .hp-cursor, .hp-dots, .hp-led { animation: none !important; } .hp-wave { opacity: .6; } }
+/* celular: desenho em cima, os dois jeitos de conectar lado a lado embaixo */
+@media (max-width: 759px) {
+  .hello-stage { grid-template-columns: 1fr 1fr; gap: 14px 0; }
+  .hello-pedal { grid-column: 1 / -1; grid-row: 1; }
+  .hello-side.usb, .hello-side.ble { align-items: center; text-align: center; }
+}
 
 /* celular: uma coluna; tablet e computador: amp/caixa ao lado do bloco de parametros. */
 .workspace { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "chain" "rig" "block" "tools"; align-items: start; }
