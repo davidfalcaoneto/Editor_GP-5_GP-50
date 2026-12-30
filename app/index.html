@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor GP-5 / GP-50</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css?v=2026.12.04-1">
+  <link rel="stylesheet" href="css/style.css?v=2026.12.30-1">
   <script>
     // aplica o tema salvo antes de desenhar a pagina (evita piscar claro)
     try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -19,9 +19,10 @@
       <button data-view="viewEditor" class="active">Editor</button>
       <button data-view="viewLibrary">Biblioteca <span id="libCount" class="badge"></span></button>
       <button data-view="viewDevice">Pedaleira</button>
+      <button data-view="viewFoot" title="Configurar o M-Vave Chocolate Plus e ligá-lo na pedaleira">Foot controller</button>
       <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
     </div>
-    <span class="follow">versão 2026.12.04-1</span>
+    <span class="follow">versão 2026.12.30-1</span>
     <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
   </nav>
   <header class="appbar">
@@ -364,6 +365,75 @@
     </div>
   </main>
 
+  <!-- ===================== Foot controller (M-Vave Chocolate Plus) ===================== -->
+  <main id="viewFoot" class="view">
+    <section class="card ch-head">
+      <div class="min0"><h1>M-Vave Chocolate Plus</h1><div id="chStatus" class="muted small">desconectado</div></div>
+      <span id="chDirty" class="dirty" hidden>● não gravado</span>
+      <div class="ch-act">
+        <button id="chConnect" class="primary">Conectar o foot pelo USB</button>
+        <button id="chRevert" hidden>Descartar alterações</button>
+        <button id="chWrite" class="primary" hidden>Gravar no foot</button>
+      </div>
+    </section>
+    <p id="chNoMidi" class="nosupport" hidden>Este navegador não tem Web MIDI. Para configurar o foot, use o <b>Chrome</b> ou o <b>Edge</b> no computador.</p>
+
+    <section id="chIntro" class="card ch-gap">
+      <h2>1 · Configurar os botões (com o cabo USB)</h2>
+      <ol class="ch-steps">
+        <li>No Chocolate Plus, coloque a chave lateral em <b>U</b>.</li>
+        <li>Ligue a porta <b>USB-C</b> dele no computador, com um cabo de dados.</li>
+        <li>Feche o MidiSuite ou o CubeSuite e clique em <b>Conectar o foot pelo USB</b>.</li>
+      </ol>
+      <p class="muted small">Conectar só lê o foot. Nada muda nele até você clicar em Gravar no foot. A pedaleira pode ficar conectada ao mesmo tempo, para os nomes dos presets aparecerem.</p>
+    </section>
+
+    <div id="chWork" class="ch-gap" hidden>
+      <p id="chMode" class="nosupport" hidden>O foot está em outro modo de funcionamento. Ao gravar, ele passa para o modo avançado (Advanced Custom), que é o que esta tela configura. O que está guardado nos outros modos não é apagado.</p>
+      <div class="ch-grid">
+        <section class="card">
+          <header class="card-h"><h2>Botões</h2><span class="muted small">A+B juntos ou C+D juntos trocam de grupo no foot</span></header>
+          <div class="row"><nav id="chGroups" class="subtabs"></nav>
+            <label class="small muted">Grupos em uso <select id="chCount"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></label></div>
+          <div id="chPedal" class="ch-pedal"></div>
+          <div class="row"><span>Preencher tudo com presets em sequência, a partir do slot</span>
+            <input id="chStart" type="number" min="0" max="99" value="0" class="slot-input"><button id="chFill">Preencher</button></div>
+          <p class="muted small">Teste: com o foot no USB, pise num botão. <output id="chPress" class="ch-press">Nada recebido ainda.</output></p>
+        </section>
+        <section id="chSwitch" class="card"></section>
+      </div>
+      <section class="card ch-gap">
+        <header class="card-h"><h2>Cópia de segurança</h2><span class="muted small">a configuração que o foot tinha na primeira conexão fica guardada neste navegador</span></header>
+        <div class="row">
+          <button id="chOriginal">Voltar ao que era</button>
+          <button id="chSaveFile">Salvar cópia em arquivo</button>
+          <label class="btn">Abrir cópia…<input id="chOpenFile" type="file" accept=".fcp" hidden></label>
+        </div>
+      </section>
+    </div>
+
+    <section class="card ch-gap">
+      <header class="card-h"><h2>2 · Ligar o foot na pedaleira por Bluetooth</h2>
+        <label class="small muted">Pedaleira <select id="btModel"><option value="gp50">GP-50</option><option value="gp5">GP-5</option></select></label></header>
+      <p id="btBusy" class="nosupport" hidden>A pedaleira está ligada a este editor por Bluetooth, e assim o foot não consegue se conectar a ela. <button id="btDisconnect">Desconectar do editor</button></p>
+      <ol class="ch-steps">
+        <li>Grave os botões no foot (parte 1) e tire o cabo USB dele.</li>
+        <li>Feche os apps ligados à pedaleira ou ao foot e <b>desligue o Bluetooth do celular</b>, para nenhum deles se conectar antes.</li>
+        <li>Na <span id="btPedal">GP-50</span>, segure <b id="btButton">EXIT/BT</b> até o ícone do Bluetooth <b>piscar</b>.</li>
+        <li>No foot, passe a chave lateral para <b>H</b>. Ele pisca e procura a pedaleira sozinho.</li>
+        <li>Quando a luz do Bluetooth parar de piscar nos dois, estão ligados. Pise num botão para testar.</li>
+      </ol>
+      <details><summary>Não conectou?</summary>
+        <ul class="ch-steps">
+          <li>Se o ícone da pedaleira ficou aceso sem piscar antes de ligar o foot, outro aparelho pegou a conexão. Desligue o Bluetooth dele.</li>
+          <li>Segurar <b>B+C</b> no foot por uns 2 segundos desliga e liga o Bluetooth dele. Com o Bluetooth desligado, a luz fica apagada.</li>
+          <li>Desligue os dois, ligue primeiro a pedaleira e depois o foot.</li>
+          <li>Se conectou mas nada acontece, grave os botões por esta tela: por Bluetooth a pedaleira só obedece a comandos SysEx, e não a CC ou PC.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
   <!-- Ao vivo: tela de palco para tablet/celular. Tocar num bloco liga/desliga; CTL faz o
        mesmo que o botao da pedaleira; deslizar ou ‹ › troca de preset. -->
   <main id="viewStage" class="view stage">
@@ -450,14 +520,16 @@
     </form>
   </dialog>
 
-  <script src="lib/prst.js?v=2026.12.04-1"></script>
-  <script src="lib/webmidi_device.js?v=2026.12.04-1"></script>
-  <script src="lib/webmidi_write.js?v=2026.12.04-1"></script>
-  <script src="js/preset.js?v=2026.12.04-1"></script>
-  <script src="js/bulk.js?v=2026.12.04-1"></script>
-  <script src="js/equivalents.js?v=2026.12.04-1"></script>
-  <script src="js/rig.js?v=2026.12.04-1"></script>
-  <script src="js/device.js?v=2026.12.04-1"></script>
-  <script src="js/main.js?v=2026.12.04-1"></script>
+  <script src="lib/prst.js?v=2026.12.30-1"></script>
+  <script src="lib/webmidi_device.js?v=2026.12.30-1"></script>
+  <script src="lib/chocolate.js?v=2026.12.30-1"></script>
+  <script src="lib/webmidi_write.js?v=2026.12.30-1"></script>
+  <script src="js/preset.js?v=2026.12.30-1"></script>
+  <script src="js/bulk.js?v=2026.12.30-1"></script>
+  <script src="js/equivalents.js?v=2026.12.30-1"></script>
+  <script src="js/rig.js?v=2026.12.30-1"></script>
+  <script src="js/device.js?v=2026.12.30-1"></script>
+  <script src="js/choco.js?v=2026.12.30-1"></script>
+  <script src="js/main.js?v=2026.12.30-1"></script>
 </body>
 </html>

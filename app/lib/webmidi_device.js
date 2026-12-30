@@ -435,6 +435,6 @@
     isConnected, device, readNames, readBankBlob, selectSlot, readActivePrst, readSlotPrst, readCurrentSlot, readActive, _sendStream, live,
     onUnsolicited: null, onDisconnect: null,
     // exposed for tests / the probe
-    _codec: { crc8, buildRequest, toWire, nibDecode, reassemble, splitNames, findPort, bleEncode, bleDecode },
+    _codec: { crc8, buildRequest, buildEdit, toWire, nibDecode, reassemble, splitNames, findPort, bleEncode, bleDecode },
   };
 })(typeof self !== "undefined" ? self : this);

@@ -7,7 +7,7 @@
  * muda na tela vai para a memoria de trabalho dela na hora, e Salvar grava no slot.
  */
 (async function () {
-  const { PRST, Preset, Bulk, Device, Equivalents } = window;
+  const { PRST, Preset, Bulk, Device, Equivalents, ChocoUI } = window;
   const $ = (sel, el = document) => el.querySelector(sel);
   const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -902,6 +902,7 @@
   const slotCount = () => (S.devNames && S.devNames.length) || 100;
   const nameOf = (s) => ((S.devNames || []).find((n) => n.slot === s) || {});
   function renderPicker() {
+    ChocoUI.render(); // nomes dos presets e pedaleira conectada
     const sel = $("#slotSelect"), on = Device.isConnected() && !!S.devNames;
     const off = !on || live.starting || S.busy;
     sel.disabled = $("#slotPrev").disabled = $("#slotNext").disabled = off;
@@ -1327,5 +1328,6 @@
       : `<b>Este navegador não conecta por ${what}.</b> Use o <b>Chrome</b> ou o <b>Edge</b> atualizados (no computador ou no Android).`;
     $("#noSupport").hidden = false;
   }
+  ChocoUI.init({ toast, fail, progress, names: () => S.devNames, device: () => Device.device() });
   renderAll();
 })().catch((e) => { console.error(e); alert("Erro ao iniciar o editor: " + e.message); });

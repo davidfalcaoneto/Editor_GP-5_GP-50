@@ -19,7 +19,7 @@ Pelo terminal: `python iniciar.py` (no Mac: `python3 iniciar.py`). Abre `http://
 
 ## Como usar
 
-Layout inspirado no editor [rvalladares.com/gp5/gpeditor](https://rvalladares.com/gp5/gpeditor/). Quatro telas:
+Layout inspirado no editor [rvalladares.com/gp5/gpeditor](https://rvalladares.com/gp5/gpeditor/). Cinco telas:
 
 - **Editor** — um preset por vez. Conecte por **USB** ou **Bluetooth** no topo; o preset ativo da pedaleira abre sozinho e fica **ao vivo**: tudo que você muda soa na hora (fica na memória de trabalho até salvar).
   - No alto, o menu das telas (Editor, Biblioteca, Pedaleira, Ao vivo); abaixo, a conexão e os presets: setas ‹ › (ou as teclas ← → e PgUp/PgDn), os dois presets antes e os dois depois do atual para abrir com um clique, e a lista completa no meio.
@@ -38,6 +38,10 @@ Layout inspirado no editor [rvalladares.com/gp5/gpeditor](https://rvalladares.co
   - ligar/desligar um bloco;
   - CTL: definir, adicionar ou tirar blocos do CTL 1 ou 2 (a coluna CTL da tabela mostra o que cada preset usa).
 - **Pedaleira** — backups da sessão, User IRs e SnapTones (e quais presets usam cada um), nomes dos 100 slots e o log das mensagens que a pedaleira manda.
+- **Foot controller** — configura o **M-Vave Chocolate Plus** pelo USB (chave lateral em **U**) e mostra o passo a passo para ligá-lo **direto na pedaleira por Bluetooth**, sem computador (chave em **H**).
+  - Até 8 grupos de 4 botões. Cada botão pode ir para um preset, ligar/desligar um bloco (alternando a cada pisada), alternar entre dois volumes ou ter funções diferentes ao pisar e ao segurar. **Preencher** distribui presets em sequência por todos os botões.
+  - Conectar só lê. **Gravar no foot** manda apenas o que mudou e confere relendo. A configuração encontrada na primeira conexão fica guardada no navegador (**Voltar ao que era**), e dá para salvar e abrir cópias `.fcp`.
+  - "Preset anterior/próximo" não está disponível: por Bluetooth a pedaleira só aceita SysEx, e não se conhece uma SysEx para isso.
 - **Ao vivo** — tela de palco para tablet (pensada para 7" deitado) ou celular: ocupa a tela toda, com o número e o nome do preset grandes, um botão por bloco com o desenho do equipamento — pedal, rack, amp ou caixa, como na cadeia do Editor (toque liga/desliga), **CTL 1/CTL 2** (fazem o mesmo que o botão da pedaleira: invertem os blocos do CTL) e **TAP**. Troca de preset com ‹ ›, deslizando o dedo sobre o nome, ou com PgUp/PgDn e as setas (pedais de virar página por Bluetooth). **Bancos** (logo abaixo do preset, com mais destaque que os efeitos): dois bancos (A e B) com 4 botões cada, que levam direto a um preset escolhido; ✎ escolhe o preset de cada botão (fica guardado no navegador do aparelho, separado para GP-5 e GP-50). Tem botão de tela cheia, e a tela não apaga enquanto o modo está aberto. Como no Editor, as mudanças ficam na memória de trabalho: o ponto laranja indica preset alterado e não salvo.
 
 **Acompanhar a pedaleira** (opção no topo): trocar de preset, mexer em knob, ligar/desligar bloco ou mudar a ordem na própria pedaleira aparece no editor na hora. Se o preset tem alterações suas não salvas, elas são mantidas.
@@ -49,11 +53,11 @@ No Bluetooth, desconecte antes o app do celular. No Mac, o Chrome precisa de per
 | Pasta | Conteúdo |
 |---|---|
 | `app/` | o editor (HTML/CSS/JS sem build) |
-| `app/js/` | `preset.js` (blocos do .prst), `bulk.js` (edição em massa), `device.js` (pedaleira: ao vivo, salvar, gravar), `main.js` (interface) |
+| `app/js/` | `preset.js` (blocos do .prst), `bulk.js` (edição em massa), `device.js` (pedaleira: ao vivo, salvar, gravar), `choco.js` (tela do foot controller), `main.js` (interface) |
 | `app/lib/` | formato .prst e protocolo (USB e Bluetooth); parte do código vem do trabalho de [drewmerc302/valeton-gp50](https://github.com/drewmerc302/valeton-gp50) (MIT) |
 | `app/data/` | catálogo de efeitos da GP-5 e da GP-50 (mesma origem) |
 | `conversor/` | conversor GP-50 → GP-5 em Python (linha de comando) |
-| `tests/` | `node tests/test_bulk.mjs` — testa com os presets de fábrica, que ficam fora do repositório em `../gp5/Presets` e `../gp50/Presets`; `node tests/test_ble.mjs` — pacotes Bluetooth; `node tests/test_device.mjs` — ao vivo, salvar e gravar contra a pedaleira simulada (`tests/fake_pedal.js`) |
+| `tests/` | `node tests/test_bulk.mjs` — testa com os presets de fábrica, que ficam fora do repositório em `../gp5/Presets` e `../gp50/Presets`; `node tests/test_ble.mjs` — pacotes Bluetooth; `node tests/test_chocolate.mjs` — foot controller contra um Chocolate Plus simulado; `node tests/test_device.mjs` — ao vivo, salvar e gravar contra a pedaleira simulada (`tests/fake_pedal.js`) |
 
 ## Protocolo — o que já foi confirmado (GP-5 por USB em 29/10/2026; GP-50 por USB em 09/11/2026)
 
@@ -68,6 +72,14 @@ No Bluetooth, desconecte antes o app do celular. No Mac, o Chrome precisa de per
 - O salvar `0x4A` grava a memória de trabalho no slot pedido (nome e efeitos) e a pedaleira passa para esse slot. Por isso o editor confere o slot ativo (`[0x12, 0x43]`) ao abrir um slot e antes de salvar: se a pedaleira estiver noutro, não grava.
 - Gravação: na **GP-5** o editor carrega o preset na memória de trabalho e usa o salvar nativo `0x4A` (a importação `0x1D` do Valeton Suite falhou na GP-5 no slot 31). Na **GP-50**, gravar em lote usa `0x1D` (confirmado na pedaleira), **exceto no slot 0**: ali a GP-50 confirma a importação mas não grava nada, e o editor usa o `0x4A`. Salvar no Editor usa `0x4A` nas duas.
 - Nos presets de fábrica da GP-5 o Time do delay às vezes vale 1…10 (abaixo do mínimo de 20 ms): é a figura sincronizada com o BPM do preset (0 = 1/1 … 10 = 1/16). Ou seja, a GP-5 também guarda BPM por preset.
+
+## Chocolate Plus: protocolo
+
+Escrito a partir da documentação da comunidade (links nos agradecimentos), sem copiar código. Implementação e formato das mensagens em `app/lib/chocolate.js`.
+
+- A configuração são 23646 bytes. O editor usa o modo 3 (Advanced Custom): registro do grupo *g* e botão *b* em `93 + 417·(4·g + b)` = comportamento (0 = uma função, 1 = alterna A/B, 4 = pisar/segurar), 16 mensagens A, 16 mensagens B, SysEx A (128 bytes) e SysEx B (128 bytes; o primeiro byte é o tamanho). Uma SysEx por função.
+- Defeito do firmware: uma página de 256 bytes gravada inteira de uma vez não é apagada antes. O editor grava pedaços de até 128 bytes que não atravessam páginas.
+- O Chocolate comum (sem Plus) tem outra memória e é recusado.
 
 ## GP-5 × GP-50: diferenças de efeitos
 
@@ -94,6 +106,8 @@ Diferenças que **não** atrapalham a conversão:
 
 - **Pedal de expressão (GP-50):** a configuração fica nos registros 3 a 10 do bloco de ajustes do preset, mas todos os presets de fábrica têm os mesmos valores (3=0 4=0 5=100 6=0 7=0 8=100 9=0 10=0), então não dá para saber o que cada um significa. Para decodificar: exportar do Valeton Suite (ou da GP-50) o mesmo preset duas ou três vezes, mudando só uma coisa do EXP de cada vez (destino, mínimo, máximo), e comparar.
 
+- **Foot controller, falta confirmar no aparelho:** até agora a tela só foi testada com um Chocolate Plus simulado. Falta ler e gravar um de verdade e testar a ligação por Bluetooth dele com a GP-50 e a GP-5.
+
 - **Falta confirmar no aparelho:** o Bluetooth na GP-5; na GP-5, o salvar `0x4A` feito por este editor e o comando de BPM. Na GP-50 por USB, salvar, gravar em lote e todos os comandos ao vivo já foram testados; pelo Bluetooth, gravar no slot 0 (trocar de slot, carregar ao vivo, salvar `0x4A` e conferir relendo) funcionou em 19/11/2026.
 - **Acompanhar a pedaleira pelo USB:** pelo USB a pedaleira avisa a troca de preset (`[0x12, 0x1B]`) e o salvar; a GP-50 não avisa mudanças de CTL feitas nela. Se ela manda também knobs pelo USB, o log da aba Pedaleira mostra.
 
@@ -111,5 +125,7 @@ Este editor se inspirou no que a comunidade já produziu sobre as pedaleiras Val
 
 - [rvalladares.com/gp5/gpeditor](https://rvalladares.com/gp5/gpeditor/) — editor web da GP-5/GP-50: inspirou o layout e mostrou os comandos de edição ao vivo e de salvar no slot.
 - [helvecioneto/gp5-wc](https://github.com/helvecioneto/gp5-wc) — controlador web da GP-5: inspirou a conexão por Bluetooth.
+- [OpenChocolate](https://github.com/majabojarska/OpenChocolate), [chocolate-cli](https://github.com/jones12ax7/chocolate-cli) e [dtnprt/chocolate](https://dtnprt.github.io/chocolate/) — estudos da memória e do protocolo do Chocolate Plus.
+- [rvalladares.com/gp5](https://rvalladares.com/gp5/gp50-bt-chocolateplus) — guia da ligação por Bluetooth e lista de SysEx.
 - [drewmerc302/valeton-gp50](https://github.com/drewmerc302/valeton-gp50) — estudo do formato .prst e do protocolo USB, cujo código (MIT) é usado em `app/lib/` e `app/data/`.
 

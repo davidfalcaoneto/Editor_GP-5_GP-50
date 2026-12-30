@@ -521,3 +521,22 @@ body[data-view="viewStage"] .appfoot, body[data-view="viewStage"] .progress { di
   .st-bank-sw { min-width: 64px; }
   .st-bank-edit { min-width: 48px; }
 }
+
+/* ---------- foot controller (Chocolate Plus) ---------- */
+.ch-gap { margin-top: 12px; }
+.ch-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ch-act { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.ch-steps { margin: 8px 0; padding-left: 22px; max-width: 760px; }
+.ch-steps li { margin: 6px 0; }
+.ch-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); }
+.ch-grid .subtabs { display: flex; flex-wrap: wrap; flex: 1; }
+.ch-pedal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 16px; border-radius: 16px; background: linear-gradient(#3a3f47, #1d2026); border: 1px solid #4a505a; margin: 10px 0; }
+.ch-sw { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 132px; min-width: 0; padding: 12px 8px; white-space: normal; text-align: center; background: #15181d; border: 2px solid #333942; color: #e3e6ec; }
+.ch-sw.sel { border-color: var(--accent); }
+.ch-sw i { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #eef0f3, #9aa0a8 60%, #55595f); }
+.ch-sw span { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.ch-sw small { color: #9aa3b2; font-size: 11px; overflow-wrap: anywhere; }
+.ch-press { font-weight: 600; padding: 2px 8px; border-radius: 6px; transition: background .3s; }
+.ch-press.hit { background: var(--on); color: #06210f; }
+@media (max-width: 900px) { .ch-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .ch-pedal { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
