@@ -79,6 +79,7 @@ await test("cada tipo de botao vai para a memoria e volta igual, sem mexer nos v
     { tap: { type: "toggle", block: 9, first: false }, hold: null },
     { tap: { type: "boost", a: 80, b: 60 }, hold: null },
     { tap: { type: "volume", value: 100 }, hold: { type: "volume", value: 0 } },
+    { tap: { type: "bpm", value: 300 }, hold: { type: "bpm", value: 40 } },
     { tap: null, hold: null },
   ];
   for (const [g, s] of [[0, 0], [3, 2], [7, 3]]) for (const c of cases) {
@@ -95,6 +96,21 @@ await test("funcao feita em outro app e reconhecida como outra e preservada", ()
   const sw = X.readSwitch(m, 0, 0);
   assert.equal(sw.tap.type, "other");
   assert.deepEqual([...X.writeSwitch(m, 0, 0, sw)], [...m]);
+});
+
+await test("botoes em CC sao entendidos e convertidos para SysEx sem mudar a funcao", () => {
+  const { Chocolate: X } = load();
+  const m = new Uint8Array(X.SIZE), a = X._codec.recAddr(0, 2);
+  // como num Chocolate Plus de verdade (firmware 012): pisar = CC0 13; segurar = CC73 0 + CC74 40
+  m.set([4, 1, 0, 1, 0, 13], a); m.set([1, 0, 1, 73, 0, 1, 0, 1, 74, 40], a + 81);
+  m.set([0, 1, 0, 1, 25, 127], X._codec.recAddr(0, 3)); // sem equivalente: fica como esta
+  assert.deepEqual(plain(X.readSwitch(m, 0, 2)), { tap: { type: "preset", slot: 13, cc: true }, hold: { type: "bpm", value: 40, cc: true } });
+  assert.deepEqual(plain(X.countCc(m)), { known: 1, other: 1 });
+  const c = X.convertCc(m);
+  assert.deepEqual(plain(X.readSwitch(c, 0, 2)), { tap: { type: "preset", slot: 13 }, hold: { type: "bpm", value: 40 } });
+  assert.deepEqual(plain(X.countCc(c)), { known: 0, other: 1 });
+  const d = X._codec.recAddr(0, 3);
+  assert.deepEqual([...c.slice(d, d + 417)], [...m.slice(d, d + 417)]);
 });
 
 await test("gravacoes pequenas, sem atravessar nem cobrir paginas de 256 bytes", () => {

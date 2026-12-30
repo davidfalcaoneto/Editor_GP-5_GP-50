@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Editor GP-5 / GP-50</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/style.css?v=2026.12.30-1">
+  <link rel="stylesheet" href="css/style.css?v=2026.12.30-2">
   <script>
     // aplica o tema salvo antes de desenhar a pagina (evita piscar claro)
     try { const t = localStorage.getItem("tema"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -22,7 +22,7 @@
       <button data-view="viewFoot" title="Configurar o M-Vave Chocolate Plus e ligá-lo na pedaleira">Foot controller</button>
       <button data-view="viewStage" title="Tela de palco: botões grandes para tocar (tablet e celular)">Ao vivo</button>
     </div>
-    <span class="follow">versão 2026.12.30-1</span>
+    <span class="follow">versão 2026.12.30-2</span>
     <label class="follow" title="Quando você troca de preset ou mexe num knob na pedaleira, o editor mostra a mudança"><input type="checkbox" id="follow" checked> acompanhar a pedaleira</label>
   </nav>
   <header class="appbar">
@@ -390,6 +390,9 @@
 
     <div id="chWork" class="ch-gap" hidden>
       <p id="chMode" class="nosupport" hidden>O foot está em outro modo de funcionamento. Ao gravar, ele passa para o modo avançado (Advanced Custom), que é o que esta tela configura. O que está guardado nos outros modos não é apagado.</p>
+      <div id="chCc" class="nosupport" hidden><span id="chCcText"></span>
+        <button id="chConvert">Converter para Bluetooth</button>
+        <div class="small">A função de cada botão continua a mesma. Os comandos convertidos servem por Bluetooth e por USB, mas não pelo cabo MIDI (P2/TRS).</div></div>
       <div class="ch-grid">
         <section class="card">
           <header class="card-h"><h2>Botões</h2><span class="muted small">A+B juntos ou C+D juntos trocam de grupo no foot</span></header>
@@ -520,16 +523,16 @@
     </form>
   </dialog>
 
-  <script src="lib/prst.js?v=2026.12.30-1"></script>
-  <script src="lib/webmidi_device.js?v=2026.12.30-1"></script>
-  <script src="lib/chocolate.js?v=2026.12.30-1"></script>
-  <script src="lib/webmidi_write.js?v=2026.12.30-1"></script>
-  <script src="js/preset.js?v=2026.12.30-1"></script>
-  <script src="js/bulk.js?v=2026.12.30-1"></script>
-  <script src="js/equivalents.js?v=2026.12.30-1"></script>
-  <script src="js/rig.js?v=2026.12.30-1"></script>
-  <script src="js/device.js?v=2026.12.30-1"></script>
-  <script src="js/choco.js?v=2026.12.30-1"></script>
-  <script src="js/main.js?v=2026.12.30-1"></script>
+  <script src="lib/prst.js?v=2026.12.30-2"></script>
+  <script src="lib/webmidi_device.js?v=2026.12.30-2"></script>
+  <script src="lib/chocolate.js?v=2026.12.30-2"></script>
+  <script src="lib/webmidi_write.js?v=2026.12.30-2"></script>
+  <script src="js/preset.js?v=2026.12.30-2"></script>
+  <script src="js/bulk.js?v=2026.12.30-2"></script>
+  <script src="js/equivalents.js?v=2026.12.30-2"></script>
+  <script src="js/rig.js?v=2026.12.30-2"></script>
+  <script src="js/device.js?v=2026.12.30-2"></script>
+  <script src="js/choco.js?v=2026.12.30-2"></script>
+  <script src="js/main.js?v=2026.12.30-2"></script>
 </body>
 </html>

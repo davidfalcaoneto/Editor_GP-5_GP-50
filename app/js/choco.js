@@ -30,15 +30,16 @@
       case "block": return `${a.on ? "Liga" : "Desliga"} ${Preset.BLOCKS[a.block]}`;
       case "boost": return `Volume ${a.a} ⇄ ${a.b}`;
       case "volume": return `Volume ${a.value}`;
+      case "bpm": return `BPM ${a.value}`;
       default: return "Outra função";
     }
   }
   const DEFAULTS = {
     preset: { type: "preset", slot: 0 }, toggle: { type: "toggle", block: 2, first: true }, block: { type: "block", block: 2, on: true },
-    boost: { type: "boost", a: 70, b: 50 }, volume: { type: "volume", value: 50 },
+    boost: { type: "boost", a: 70, b: 50 }, volume: { type: "volume", value: 50 }, bpm: { type: "bpm", value: 120 },
   };
-  const TYPES = { "": "Nada", preset: "Ir para um preset", toggle: "Ligar/desligar um bloco", boost: "Alternar dois volumes", block: "Só ligar ou só desligar um bloco", volume: "Volume fixo" };
-  const HOLD_TYPES = ["", "preset", "block", "volume"];
+  const TYPES = { "": "Nada", preset: "Ir para um preset", toggle: "Ligar/desligar um bloco", boost: "Alternar dois volumes", block: "Só ligar ou só desligar um bloco", volume: "Volume fixo", bpm: "BPM fixo" };
+  const HOLD_TYPES = ["", "preset", "block", "volume", "bpm"];
 
   // ---------- desenho ----------
   function render() {
@@ -55,6 +56,11 @@
     renderBt();
     if (!on) return;
     $("#chMode").hidden = Choco.isAdvanced(saved);
+    const cc = Choco.countCc(draft);
+    $("#chCc").hidden = !(cc.known + cc.other);
+    $("#chConvert").hidden = !cc.known;
+    $("#chCcText").textContent = `${cc.known + cc.other} botão(ões) dos grupos em uso mandam comandos MIDI comuns (CC ou PC), que funcionam por cabo, mas não por Bluetooth.`
+      + (cc.other ? ` ${cc.other} deles têm uma função que este editor não sabe converter: escolha outra se for usar Bluetooth.` : "");
     const count = Choco.readGroupCount(draft);
     if (group >= count) group = 0;
     $("#chCount").value = count;
@@ -87,6 +93,7 @@
     if (a.type === "boost") return f("Primeira pisada", num("a", a.a)) + f("Segunda pisada", num("b", a.b))
       + `<p class="muted small">Muda o volume do preset, por exemplo para um solo. Nada fica salvo na pedaleira.</p>`;
     if (a.type === "volume") return f("Volume do preset", num("value", a.value));
+    if (a.type === "bpm") return f("BPM do preset", `<input type="number" min="40" max="300" value="${a.value}" data-w="${which}" data-k="value">`);
     return "";
   }
   function renderSwitch() {
@@ -121,8 +128,9 @@
       if (w === "tap" && (v === "toggle" || v === "boost")) c.hold = null;
     } else {
       const flag = k === "first" || k === "on";
-      const n = Math.round(Number(v)) || 0, max = k === "slot" ? 99 : k === "block" ? 9 : 100;
-      c[w] = { ...c[w], [k]: flag ? v === "1" : Math.min(max, Math.max(0, n)) };
+      const n = Math.round(Number(v)) || 0, isBpm = c[w].type === "bpm";
+      const min = isBpm ? 40 : 0, max = isBpm ? 300 : k === "slot" ? 99 : k === "block" ? 9 : 100;
+      c[w] = { ...c[w], [k]: flag ? v === "1" : Math.min(max, Math.max(min, n)) };
     }
     draft = Choco.writeSwitch(draft, group, sw, c);
     render();
@@ -199,6 +207,7 @@
     $("#chSwitch").onchange = edit;
     $("#chCount").onchange = (e) => { draft = Choco.writeGlobals(draft, Number(e.target.value)); render(); };
     $("#chFill").onclick = fill;
+    $("#chConvert").onclick = () => { draft = Choco.convertCc(draft); render(); host.toast("Botões convertidos na tela. Confira e clique em Gravar no foot."); };
     $("#chSaveFile").onclick = saveFile;
     $("#chOpenFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) openFile(f).catch(host.fail); };
     $("#chOriginal").onclick = () => { draft = loadOriginal(); render(); host.toast("Configuração original aberta. Clique em Gravar no foot para voltar a ela."); };

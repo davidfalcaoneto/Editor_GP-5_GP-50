@@ -24,7 +24,7 @@
   const OFF = { mode: 0, maxGroup: 23639, group: 23640 };
   const MODE_ADVANCED = 3;                       // "Advanced Custom Mode"
   const STEP = { single: 0, alternate: 1, shortLong: 4 }; // comportamento do botao
-  const BANK = [1, 81], SYSEX = [161, 289], SYSEX_LEN = 128, TYPE_SYSEX = 4;
+  const BANK = [1, 81], SYSEX = [161, 289], SYSEX_LEN = 128, TYPE_SYSEX = 4, TYPE_CC = 1;
   const REPLY_MS = 2500, ID_MS = 500;
   const ID_REQUEST = [0xf0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7f, 0xf7];
   const recAddr = (g, s) => REC0 + REC * (SWITCHES * g + s);
@@ -93,6 +93,7 @@
 
   // ---------- acoes dos botoes ----------
   // Acao simples: {type:"preset",slot} | {type:"block",block,on} | {type:"volume",value}
+  // | {type:"bpm",value}. cc: true = lida de comandos CC (funcionam por cabo, nao por Bluetooth).
   // Botao: {tap, hold}; tap tambem pode ser {type:"toggle",block,first} ou
   // {type:"boost",a,b}, que alternam entre duas mensagens a cada pisada.
   // O Chocolate manda UMA SysEx por evento; por Bluetooth a pedaleira so aceita SysEx.
@@ -102,7 +103,18 @@
     if (a.type === "preset") return edit([0x11, 0x43, ...u32(a.slot)]);
     if (a.type === "block") return edit([0x11, 0x49, ...u32(a.block), ...u32(a.on ? 1 : 0)]);
     if (a.type === "volume") return edit([0x11, 0x42, 0x01, 0x20, 0x00, 0x00, ...u32(a.value)]);
+    if (a.type === "bpm") return edit([0x11, 0x42, 0x02, 0x20, 0x04, 0x00, ...u32(a.value)]);
     throw new Error(`ação desconhecida: ${a.type}`);
+  }
+  const bpmOk = (v) => v >= 40 && v <= 300;
+  // CC da lista MIDI da Valeton: 0 = preset, 7 = volume do preset, 73/74 = BPM (128 x MSB + LSB).
+  function fromCc(rows) {
+    if (rows.some((r) => r[2] !== TYPE_CC)) return null;
+    const cc = rows.map((r) => r[3]).join(), v = rows.map((r) => r[4]);
+    if (cc === "0" && v[0] <= 99) return { type: "preset", slot: v[0], cc: true };
+    if (cc === "7" && v[0] <= 100) return { type: "volume", value: v[0], cc: true };
+    if (cc === "73,74" && bpmOk(v[0] * 128 + v[1])) return { type: "bpm", value: v[0] * 128 + v[1], cc: true };
+    return null;
   }
   function fromSysex(msg) {
     msg = Array.from(msg);
@@ -112,14 +124,15 @@
     if (p[1] === 0x43) a = { type: "preset", slot: p[2] };
     else if (p[1] === 0x49) a = { type: "block", block: p[2], on: !!p[6] };
     else if (p[1] === 0x42 && p[2] === 0x01) a = { type: "volume", value: p[6] };
-    if (!a || (a.slot > 99) || (a.block > 9) || (a.value > 100)) return null;
+    else if (p[1] === 0x42 && p[2] === 0x02) a = { type: "bpm", value: p[6] | (p[7] << 8) };
+    if (!a || (a.type === "volume" && a.value > 100) || (a.type === "bpm" && !bpmOk(a.value)) || (a.slot > 99) || (a.block > 9)) return null;
     return toSysex(a).join() === msg.join() ? a : null; // so reconhece o que sabe reescrever igual
   }
 
   function readBank(rec, b) { // -> null (vazio) | acao | {type:"other"}
     const rows = Array.from({ length: 16 }, (_, i) => rec.slice(BANK[b] + i * 5, BANK[b] + i * 5 + 5)).filter((r) => r[0] === 1);
     if (!rows.length) return null;
-    if (rows.length > 1 || rows[0][2] !== TYPE_SYSEX) return { type: "other" };
+    if (rows.length > 1 || rows[0][2] !== TYPE_SYSEX) return fromCc(rows) || { type: "other" };
     const n = rec[SYSEX[b]];
     return fromSysex(rec.slice(SYSEX[b] + 1, SYSEX[b] + 1 + Math.min(n, SYSEX_LEN - 1))) || { type: "other" };
   }
@@ -132,7 +145,7 @@
     if (rec[0] === STEP.alternate) {
       if (!a && !b) return { tap: null, hold: null };
       if (a && b && a.type === "block" && b.type === "block" && a.block === b.block && a.on !== b.on) return { tap: { type: "toggle", block: a.block, first: a.on }, hold: null };
-      if (a && b && a.type === "volume" && b.type === "volume") return { tap: { type: "boost", a: a.value, b: b.value }, hold: null };
+      if (a && b && a.type === "volume" && b.type === "volume") return { tap: { type: "boost", a: a.value, b: b.value, ...(a.cc || b.cc ? { cc: true } : {}) }, hold: null };
     }
     return other;
   }
@@ -155,6 +168,22 @@
     });
     out.set(rec, recAddr(g, s));
     return out;
+  }
+  // Botoes em CC que este editor entende, e a troca deles por SysEx (mesma funcao, serve por Bluetooth).
+  const eachSwitch = (fn) => { for (let g = 0; g < GROUPS; g++) for (let s = 0; s < SWITCHES; s++) fn(g, s); };
+  const usesCc = (sw) => !!((sw.tap && (sw.tap.cc || sw.tap.type === "other")) || (sw.hold && sw.hold.cc));
+  function countCc(mem) { // so os grupos em uso
+    const r = { known: 0, other: 0 };
+    eachSwitch((g, s) => {
+      const sw = readSwitch(mem, g, s);
+      if (g < readGroupCount(mem) && usesCc(sw)) r[sw.tap && sw.tap.type === "other" ? "other" : "known"]++;
+    });
+    return r;
+  }
+  function convertCc(mem) {
+    let out = mem;
+    eachSwitch((g, s) => { const sw = readSwitch(mem, g, s); if (usesCc(sw)) out = writeSwitch(out, g, s, sw); });
+    return Uint8Array.from(out);
   }
   const readGroupCount = (mem) => Math.min(GROUPS, mem[OFF.maxGroup] + 1);
   // Modo avancado, quantidade de grupos e o foot comecando no grupo 1.
@@ -244,7 +273,7 @@
 
   const API = {
     SIZE, GROUPS, SWITCHES, connect, disconnect, isConnected: () => !!io, readAll, writeAll,
-    readSwitch, writeSwitch, readGroupCount, writeGlobals, isAdvanced, toSysex, fromSysex,
+    readSwitch, writeSwitch, readGroupCount, writeGlobals, isAdvanced, countCc, convertCc, toSysex, fromSysex,
     onPress: null, onDisconnect: null,
     _codec: { pack7, unpack7, readRequest, writeRequest, parse, planWrites, recAddr, checksum, ID_REQUEST },
   };
